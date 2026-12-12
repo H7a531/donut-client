@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
-import org.lwjgl.glfw.GLFW;
+
 
 public final class AutoTotemGuiGameTest implements FabricClientGameTest {
     @Override
@@ -27,7 +27,7 @@ public final class AutoTotemGuiGameTest implements FabricClientGameTest {
         context.getInput().resizeWindow(1280, 800);
         context.runOnClient(client -> {
             client.options.guiScale().set(1);
-            client.resizeDisplay();
+            client.resizeGui();
         });
 
         try (var world = context.worldBuilder().create()) {
@@ -56,9 +56,9 @@ public final class AutoTotemGuiGameTest implements FabricClientGameTest {
                     && !GuiTestInput.visible(context, settings + "closeDelay"), "Hotbar Swap showed the wrong settings");
 
             GuiTestInput.click(context, "keybind" + module);
-            context.getInput().pressKey(GLFW.GLFW_KEY_F10);
+            context.getInput().pressKey(InputConstants.KEY_F10);
             require(context.computeOnClient(client -> ModuleKeybinds.mapping(module).saveString().equals(
-                    InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_F10).getName())),
+                    InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F10).getName())),
                     "Auto Totem shortcut did not update the Minecraft Controls mapping");
             GuiTestInput.click(context, "favorite" + module);
             GuiTestInput.click(context, "tab1");
@@ -73,7 +73,7 @@ public final class AutoTotemGuiGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 ModuleKeybinds.setKey(client, module, InputConstants.getKey(originalKey));
                 client.options.guiScale().set(previousScale);
-                client.resizeDisplay();
+                client.resizeGui();
             });
             try {
                 Files.deleteIfExists(path);

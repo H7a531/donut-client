@@ -34,7 +34,7 @@ import dev.donut.client.progress.ProgressTimers;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -52,7 +52,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import org.lwjgl.glfw.GLFW;
+
 
 public final class DonutClient implements ClientModInitializer {
     public static final String MOD_ID = "donut";
@@ -98,7 +98,6 @@ public final class DonutClient implements ClientModInitializer {
             dev.donut.client.spectrebuilder.CreativeBuilder.INSTANCE.tick(auto);
         });
         FullbrightController fullbright = new FullbrightController(config);
-        ClientTickEvents.START_CLIENT_TICK.register(fullbright::tick);
         FreecamController freecam = new FreecamController(config);
         ClientTickEvents.START_CLIENT_TICK.register(freecam::tick);
         FlyController fly = new FlyController(config);
@@ -113,8 +112,8 @@ public final class DonutClient implements ClientModInitializer {
         TimeChanger timeChanger = TimeChanger.install(config);
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "client"));
-        KeyMapping open = bind("open_gui", GLFW.GLFW_KEY_RIGHT_SHIFT, category);
-        KeyMapping camera = bind("toggle_freecam", GLFW.GLFW_KEY_F6, category);
+        KeyMapping open = bind("open_gui", InputConstants.KEY_RSHIFT, category);
+        KeyMapping camera = bind("toggle_freecam", InputConstants.KEY_F6, category);
         KeyMapping builder = bind("open_autobuilder", InputConstants.UNKNOWN.getValue(), category);
         KeyMapping chunks = bind("toggle_chunk_finder", InputConstants.UNKNOWN.getValue(), category);
         KeyMapping bright = bind("toggle_fullbright", InputConstants.UNKNOWN.getValue(), category);
@@ -145,103 +144,103 @@ public final class DonutClient implements ClientModInitializer {
             ProgressTimers.tick(config);
             boolean inputBlocked = ModuleKeybinds.inputBlocked(client);
             while (open.consumeClick()) {
-                if (!inputBlocked && client.screen == null) client.setScreen(new DonutScreen(config, store, profiles));
+                if (!inputBlocked && client.gui.screen() == null) client.gui.setScreen(new DonutScreen(config, store, profiles));
             }
             if (ModuleKeybinds.consumePress(client, 2)) {
-                if (!inputBlocked && client.screen == null && client.player != null) freecam.setEnabled(!freecam.isActive());
+                if (!inputBlocked && client.gui.screen() == null && client.player != null) freecam.setEnabled(!freecam.isActive());
             }
             if (ModuleKeybinds.consumePress(client, 3)) {
-                if (!inputBlocked && client.screen == null && client.player != null)
-                    client.setScreen(new AutoBuilderScreen(null, config, this::save));
+                if (!inputBlocked && client.gui.screen() == null && client.player != null)
+                    client.gui.setScreen(new AutoBuilderScreen(null, config, this::save));
             }
             if (ModuleKeybinds.consumePress(client, 4)) {
-                if (!inputBlocked && client.screen == null && client.player != null) {
+                if (!inputBlocked && client.gui.screen() == null && client.player != null) {
                     config.chunkFinder.enabled = !config.chunkFinder.enabled;
                     save();
                 }
             }
             if (ModuleKeybinds.consumePress(client, 5)) {
-                if (!inputBlocked && client.screen == null && client.player != null) {
+                if (!inputBlocked && client.gui.screen() == null && client.player != null) {
                     config.fullbright.enabled = !config.fullbright.enabled;
                     save();
                 }
             }
             if (ModuleKeybinds.consumePress(client, 6)) {
-                if (!inputBlocked && client.screen == null && client.player != null) fly.setEnabled(!fly.isActive());
+                if (!inputBlocked && client.gui.screen() == null && client.player != null) fly.setEnabled(!fly.isActive());
             }
             if (ModuleKeybinds.consumePress(client, 7)) {
-                if (!inputBlocked && client.screen == null && client.player != null) {
+                if (!inputBlocked && client.gui.screen() == null && client.player != null) {
                     config.progressBar.enabled = !config.progressBar.enabled;
                     save();
                 }
             }
             if (ModuleKeybinds.consumePress(client, 8)) {
-                if (!inputBlocked && client.screen == null && client.player != null) {
+                if (!inputBlocked && client.gui.screen() == null && client.player != null) {
                     config.nameHider.enabled = !config.nameHider.enabled;
                     save();
                 }
             }
             if (ModuleKeybinds.consumePress(client, 9)) {
-                if (!inputBlocked && client.screen == null && client.player != null) {
+                if (!inputBlocked && client.gui.screen() == null && client.player != null) {
                     config.hotbar.enabled = !config.hotbar.enabled;
                     save();
                 }
             }
             fly.tick(client);
             chunkScanner.tick(client);
-            if (ModuleKeybinds.consumePress(client, 10) && !inputBlocked && client.screen == null && client.player != null) {
+            if (ModuleKeybinds.consumePress(client, 10) && !inputBlocked && client.gui.screen() == null && client.player != null) {
                 config.amethyst.enabled = !config.amethyst.enabled;
                 save();
             }
             amethystScanner.tick(client);
-            if (ModuleKeybinds.consumePress(client, 11) && !inputBlocked && client.screen == null && client.player != null) {
+            if (ModuleKeybinds.consumePress(client, 11) && !inputBlocked && client.gui.screen() == null && client.player != null) {
                 config.lightDebug.enabled = !config.lightDebug.enabled; save();
             }
             lightDebug.tick(client);
-            if (ModuleKeybinds.consumePress(client, 12) && !inputBlocked && client.screen == null && client.player != null) {
+            if (ModuleKeybinds.consumePress(client, 12) && !inputBlocked && client.gui.screen() == null && client.player != null) {
                 config.soundDetector.enabled = !config.soundDetector.enabled; save();
             }
             while (acknowledgeSound.consumeClick()) if (!inputBlocked) soundDetector.acknowledge();
             while (muteSound.consumeClick()) if (!inputBlocked) soundDetector.mute(60);
-            while (soundHistory.consumeClick()) if (!inputBlocked && client.screen == null && client.player != null)
-                client.setScreen(new dev.donut.client.gui.SoundHistoryScreen(null, config));
+            while (soundHistory.consumeClick()) if (!inputBlocked && client.gui.screen() == null && client.player != null)
+                client.gui.setScreen(new dev.donut.client.gui.SoundHistoryScreen(null, config));
             soundDetector.tick(client);
-            if (ModuleKeybinds.consumePress(client, 13) && !inputBlocked && client.screen == null && client.player != null) {
+            if (ModuleKeybinds.consumePress(client, 13) && !inputBlocked && client.gui.screen() == null && client.player != null) {
                 config.blockEsp.enabled = !config.blockEsp.enabled; save();
             }
             blockEsp.tick(client);
             if (ModuleKeybinds.consumePress(client, ModuleKeybinds.PLAYER_ESP) && !inputBlocked
-                    && client.screen == null && client.player != null) {
+                    && client.gui.screen() == null && client.player != null) {
                 config.playerEsp.enabled = !config.playerEsp.enabled;
                 save();
             }
             if (ModuleKeybinds.consumePress(client, ModuleKeybinds.TIME_CHANGER) && !inputBlocked
-                    && client.screen == null && client.player != null) {
+                    && client.gui.screen() == null && client.player != null) {
                 config.timeChanger.enabled = !config.timeChanger.enabled;
                 save();
             }
-            if (ModuleKeybinds.consumePress(client, 14) && !inputBlocked && client.screen == null && client.player != null) {
+            if (ModuleKeybinds.consumePress(client, 14) && !inputBlocked && client.gui.screen() == null && client.player != null) {
                 config.staffDetector.enabled = !config.staffDetector.enabled; save();
             }
             staffDetector.tick(client);
             if (ModuleKeybinds.consumePress(client, ModuleKeybinds.CRYSTAL_AURA) && !inputBlocked
-                    && client.screen == null && client.player != null) {
+                    && client.gui.screen() == null && client.player != null) {
                 config.crystalAura.enabled = !config.crystalAura.enabled;
             }
             if (ModuleKeybinds.consumePress(client, ModuleKeybinds.AUTO_TOTEM) && !inputBlocked
-                    && client.screen == null && client.player != null) {
+                    && client.gui.screen() == null && client.player != null) {
                 config.autoTotem.enabled = !config.autoTotem.enabled;
             }
             if (ModuleKeybinds.consumePress(client, ModuleKeybinds.ANCHOR_MACRO) && !inputBlocked
-                    && client.screen == null && client.player != null) {
+                    && client.gui.screen() == null && client.player != null) {
                 config.anchorMacro.enabled = !config.anchorMacro.enabled;
             }
             if (ModuleKeybinds.consumePress(client, ModuleKeybinds.TRIGGERBOT) && !inputBlocked
-                    && client.screen == null && client.player != null) {
+                    && client.gui.screen() == null && client.player != null) {
                 config.triggerbot.enabled = !config.triggerbot.enabled;
             }
             if (ModuleKeybinds.consumePress(client, ModuleKeybinds.AIM_ASSIST) && !inputBlocked
-                    && client.screen == null && client.player != null) {
+                    && client.gui.screen() == null && client.player != null) {
                 config.aimAssist.enabled = !config.aimAssist.enabled;
             }
             autoTotem.tick(client);
@@ -256,15 +255,15 @@ public final class DonutClient implements ClientModInitializer {
 
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof TitleScreen) {
-                Screens.getButtons(screen).add(Button.builder(Component.literal("Donut"), button ->
-                        client.setScreen(new DonutScreen(config, store, profiles)))
+                Screens.getWidgets(screen).add(Button.builder(Component.literal("Donut"), button ->
+                        client.gui.setScreen(new DonutScreen(config, store, profiles)))
                         .bounds(width - 66, height - 28, 58, 20).build());
             }
         });
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "status"), (graphics, delta) -> {
             Minecraft client = Minecraft.getInstance();
-            if (!config.showHud || client.player == null || client.screen != null || client.options.hideGui) {
+            if (!config.showHud || client.player == null || client.gui.screen() != null || client.gui.hud.isHidden()) {
                 ModuleArrayList.reset();
                 return;
             }
@@ -274,7 +273,7 @@ public final class DonutClient implements ClientModInitializer {
 
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "progress_bar"), (graphics, delta) -> {
             Minecraft client = Minecraft.getInstance();
-            if (!config.progressBar.enabled || client.player == null || client.screen != null || client.options.hideGui) return;
+            if (!config.progressBar.enabled || client.player == null || client.gui.screen() != null || client.gui.hud.isHidden()) return;
             ProgressBarHud.render(graphics, config, config.progressBar.completedStages);
         });
 
@@ -316,7 +315,7 @@ public final class DonutClient implements ClientModInitializer {
     }
 
     private KeyMapping bind(String name, int key, KeyMapping.Category category) {
-        return KeyBindingHelper.registerKeyBinding(new KeyMapping("key.donut." + name, InputConstants.Type.KEYSYM, key, category));
+        return KeyMappingHelper.registerKeyMapping(new KeyMapping("key.donut." + name, InputConstants.Type.KEYBOARD, key, category));
     }
 
     private void save() { store.save(config); }

@@ -1,13 +1,13 @@
 package dev.donut.client.hotbar;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.donut.client.config.ClientConfig;
 import dev.donut.client.config.HotbarSettings;
 import dev.donut.client.render.GuiBlurRegion;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.HumanoidArm;
@@ -44,9 +44,9 @@ public final class HotbarBlur {
     }
 
     /** Called after vanilla submits all nine slots, offhand, counts and durability overlays. */
-    public static void mark(GuiGraphics graphics) {
+    public static void mark(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        if (!isEnabled() || client.options.hideGui || !(client.getCameraEntity() instanceof Player player)) return;
+        if (!isEnabled() || client.gui.hud.isHidden() || !(client.getCameraEntity() instanceof Player player)) return;
         amount = Math.clamp(instance.config.hotbar.blurPercent, 0, HotbarSettings.MAX_BLUR_PERCENT) / 100f;
         if (amount == 0) return;
         int center = graphics.guiWidth() / 2;
@@ -62,7 +62,7 @@ public final class HotbarBlur {
     }
 
     /** Receives vanilla's actual text bounds, including renamed, styled and translated items. */
-    public static void markSelectedItemName(GuiGraphics graphics, int x, int y, int textWidth) {
+    public static void markSelectedItemName(GuiGraphicsExtractor graphics, int x, int y, int textWidth) {
         if (!requested) return;
         // Covers the two-pixel backdrop, italic overhang and text shadow without
         // expanding the hotbar rectangle over health, hunger or experience bars.
@@ -70,7 +70,7 @@ public final class HotbarBlur {
         if (itemName.isActive()) boundary(graphics, NAME_MARKER);
     }
 
-    private static void boundary(GuiGraphics graphics, RenderPipeline marker) {
+    private static void boundary(GuiGraphicsExtractor graphics, RenderPipeline marker) {
         graphics.nextStratum();
         graphics.fill(marker, 0, 0, 1, 1, 0);
         graphics.nextStratum();
@@ -85,7 +85,7 @@ public final class HotbarBlur {
     public static void apply(boolean selectedItemName) {
         if (!requested) return;
         RenderSystem.assertOnRenderThread();
-        GpuTextureView scene = Minecraft.getInstance().getMainRenderTarget().getColorTextureView();
+        GpuTextureView scene = Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView();
         if (scene == null) return;
         (selectedItemName ? itemName : hotbar).apply(scene, amount);
         if (selectedItemName || !itemName.isActive()) requested = false;

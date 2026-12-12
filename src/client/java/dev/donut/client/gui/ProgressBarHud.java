@@ -5,7 +5,7 @@ import dev.donut.client.config.ProgressBarSettings;
 import dev.donut.client.progress.ProgressTimers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
 /** Three compact, independently shaded milestones for the streaming overlay. */
@@ -35,7 +35,7 @@ public final class ProgressBarHud {
         ProgressBarShader.initialize();
     }
 
-    public static void render(GuiGraphics graphics, ClientConfig config, int completedStages) {
+    public static void render(GuiGraphicsExtractor graphics, ClientConfig config, int completedStages) {
         Bounds bounds = layout(graphics.guiWidth(), graphics.guiHeight(), config);
         completedStages = Math.clamp(completedStages, 0, 3);
         graphics.pose().pushMatrix();
@@ -56,7 +56,7 @@ public final class ProgressBarHud {
         }
     }
 
-    private static void renderTimers(GuiGraphics graphics, ClientConfig config) {
+    private static void renderTimers(GuiGraphicsExtractor graphics, ClientConfig config) {
         Font font = Minecraft.getInstance().font;
         float textScale = .80f;
         for (int i = 0; i < ICONS.length; i++) {
@@ -71,7 +71,7 @@ public final class ProgressBarHud {
         }
     }
 
-    private static void renderCounter(GuiGraphics graphics, ClientConfig config) {
+    private static void renderCounter(GuiGraphicsExtractor graphics, ClientConfig config) {
         ProgressBarShader.counter(graphics, COUNTER_X, COUNTER_Y, COUNTER_WIDTH, COUNTER_HEIGHT,
                 ICONS[0], config.progressBar.shinyOutline);
         Font font = Minecraft.getInstance().font;
@@ -89,7 +89,7 @@ public final class ProgressBarHud {
         hudText(graphics, font, value, x, centerY, valueScale, true, 0xFFFF5555);
     }
 
-    private static void hudText(GuiGraphics graphics, Font font, String text, float x, float centerY,
+    private static void hudText(GuiGraphicsExtractor graphics, Font font, String text, float x, float centerY,
                                 float scale, boolean bold, int color) {
         graphics.pose().pushMatrix();
         try {

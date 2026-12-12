@@ -1,7 +1,6 @@
 package dev.donut.client.fullbright;
 
 import dev.donut.client.config.ClientConfig;
-import net.minecraft.client.Minecraft;
 
 /** Overrides only the lightmap's gamma, leaving the saved brightness option intact. */
 public final class FullbrightController implements AutoCloseable {
@@ -9,8 +8,6 @@ public final class FullbrightController implements AutoCloseable {
 
     private static FullbrightController instance;
     private final ClientConfig config;
-    private Minecraft client;
-    private boolean previousActive;
     private boolean closed;
 
     public FullbrightController(ClientConfig config) {
@@ -26,19 +23,8 @@ public final class FullbrightController implements AutoCloseable {
         return instance != null && instance.isActive() ? GAMMA : originalGamma;
     }
 
-    public void tick(Minecraft client) {
-        this.client = client;
-        boolean active = isActive();
-        if (active == previousActive) return;
-        previousActive = active;
-        client.gameRenderer.lightTexture().tick();
-    }
-
     @Override
     public void close() {
-        if (closed) return;
         closed = true;
-        previousActive = false;
-        if (client != null) client.gameRenderer.lightTexture().tick();
     }
 }

@@ -20,12 +20,12 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.world.effect.MobEffects;
-import org.lwjgl.glfw.GLFW;
+
 
 /** Exercises the actual GUI, shortcuts, saved options and rendered pixels in an unlit room. */
 public final class FullbrightGameTest implements FabricClientGameTest {
     private static final int MODULE = 5;
-    private static final int TEST_KEY = GLFW.GLFW_KEY_F7;
+    private static final int TEST_KEY = InputConstants.KEY_F7;
     private static final double TEST_GAMMA = .35;
 
     @Override
@@ -36,20 +36,20 @@ public final class FullbrightGameTest implements FabricClientGameTest {
         ClientConfig originalConfig = store.load();
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
         double originalGamma = context.computeOnClient(client -> client.options.gamma().get());
-        boolean originalHideGui = context.computeOnClient(client -> client.options.hideGui);
+        boolean originalHideGui = context.computeOnClient(client -> client.gui.hud.isHidden());
         CameraType originalCamera = context.computeOnClient(client -> client.options.getCameraType());
         KeyMapping openGui = context.computeOnClient(client -> Arrays.stream(client.options.keyMappings)
                 .filter(key -> key.getName().equals("key.donut.open_gui")).findFirst().orElseThrow());
         String originalOpenKey = context.computeOnClient(client -> openGui.saveString());
         String originalModuleKey = context.computeOnClient(client -> ModuleKeybinds.mapping(MODULE).saveString());
         context.runOnClient(client -> {
-            openGui.setKey(InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_RIGHT_SHIFT));
+            openGui.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_RSHIFT));
             KeyMapping.resetMapping();
             client.options.guiScale().set(1);
-            client.options.hideGui = false;
+            if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
             client.options.gamma().set(TEST_GAMMA);
             client.options.setCameraType(CameraType.FIRST_PERSON);
-            client.resizeDisplay();
+            client.resizeGui();
         });
         context.getInput().resizeWindow(1280, 800);
 
@@ -63,7 +63,7 @@ public final class FullbrightGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill 2 61 -7 5 65 -7 minecraft:green_terracotta");
             world.getServer().runCommand("tp @a 0.5 61 4.5 180 0");
             context.waitTicks(8);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             context.waitFor(client -> client.player != null && client.player.onGround());
 
             try {
@@ -109,7 +109,7 @@ public final class FullbrightGameTest implements FabricClientGameTest {
                 assertGamma(context, TEST_GAMMA, true);
                 context.runOnClient(client -> {
                     client.options.guiScale().set(2);
-                    client.resizeDisplay();
+                    client.resizeGui();
                 });
                 GuiTestInput.settle(context);
                 GuiTestInput.assertContentClipped(context);
@@ -122,7 +122,7 @@ public final class FullbrightGameTest implements FabricClientGameTest {
                 context.runOnClient(client -> {
                     require(!client.player.hasEffect(MobEffects.NIGHT_VISION),
                             "Night Vision invalidated the dark-room fixture");
-                    client.options.hideGui = true;
+                    if (client.gui.hud.isHidden() != true) client.gui.hud.toggle();
                 });
                 context.waitTicks(8);
                 double dark = luminance(screenshot(context, "fullbright-03-dark-room-off"));
@@ -132,7 +132,7 @@ public final class FullbrightGameTest implements FabricClientGameTest {
                 require(store.load().fullbright.enabled && controller.isActive(),
                         "The production Fullbright shortcut did not enable the module");
                 assertGamma(context, TEST_GAMMA, true);
-                context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(TEST_KEY)));
+                context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(TEST_KEY)));
                 context.waitTicks(2);
                 require(controller.isActive(), "A repeated held key toggled Fullbright again");
                 context.getInput().releaseKey(TEST_KEY);
@@ -161,7 +161,7 @@ public final class FullbrightGameTest implements FabricClientGameTest {
             } finally {
                 context.getInput().releaseKey(TEST_KEY);
                 context.setScreen(() -> null);
-                context.runOnClient(client -> client.options.hideGui = false);
+                context.runOnClient(client -> { if (client.gui.hud.isHidden() != false) client.gui.hud.toggle(); });
                 context.waitTicks(2);
                 openGui(context, openGui);
                 setEnabled(context, store, originalConfig.fullbright.enabled);
@@ -179,10 +179,10 @@ public final class FullbrightGameTest implements FabricClientGameTest {
                 KeyMapping.resetMapping();
                 client.options.guiScale().set(originalScale);
                 client.options.gamma().set(originalGamma);
-                client.options.hideGui = originalHideGui;
+                if (client.gui.hud.isHidden() != originalHideGui) client.gui.hud.toggle();
                 client.options.setCameraType(originalCamera);
                 client.options.save();
-                client.resizeDisplay();
+                client.resizeGui();
             });
         }
     }
@@ -202,7 +202,7 @@ public final class FullbrightGameTest implements FabricClientGameTest {
 
     private static void assertBound(ClientGameTestContext context) {
         context.runOnClient(client -> require(ModuleKeybinds.mapping(MODULE).saveString().equals(
-                        InputConstants.Type.KEYSYM.getOrCreate(TEST_KEY).getName()),
+                        InputConstants.Type.KEYBOARD.getOrCreate(TEST_KEY).getName()),
                 "Fullbright did not capture or reload its keyboard shortcut"));
     }
 

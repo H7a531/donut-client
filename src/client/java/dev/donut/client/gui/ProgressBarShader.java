@@ -1,17 +1,20 @@
 package dev.donut.client.gui;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.GpuFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
@@ -19,52 +22,52 @@ import org.joml.Matrix3x2fc;
 
 /** Antialiased SDF badges and an optional animated metal frame; no framebuffer copies. */
 final class ProgressBarShader {
-    private static final VertexFormat FORMAT = VertexFormat.builder()
-            .add("Position", VertexFormatElement.POSITION)
-            .add("Color", VertexFormatElement.COLOR)
-            .add("UV0", VertexFormatElement.UV0)
-            .add("UV1", VertexFormatElement.UV1)
-            .add("UV2", VertexFormatElement.UV2)
+    private static final VertexFormat FORMAT = VertexFormat.builder(0)
+            .addAttribute("Position", GpuFormat.RGB32_FLOAT)
+            .addAttribute("Color", GpuFormat.RGBA8_UNORM)
+            .addAttribute("UV0", GpuFormat.RG32_FLOAT)
+            .addAttribute("UV1", GpuFormat.RG16_SINT)
+            .addAttribute("UV2", GpuFormat.RG16_SINT)
             .build();
     private static final RenderPipeline PIPELINE = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
                     .withLocation(id("pipeline/progress_bar"))
                     .withVertexShader(id("core/progress_bar"))
                     .withFragmentShader(id("core/progress_bar"))
-                    .withSampler("Sampler0")
-                    .withVertexFormat(FORMAT, VertexFormat.Mode.QUADS)
+                    .withBindGroupLayout(BindGroupLayout.builder().withUniform("Sampler0", UniformType.COMBINED_IMAGE_SAMPLER).build())
+                    .withVertexBinding(0, FORMAT).withPrimitiveTopology(PrimitiveTopology.QUADS)
                     .withCull(false)
-                    .withDepthWrite(false)
+                    .withDepthStencilState(java.util.Optional.empty())
                     .build());
 
     private ProgressBarShader() { }
 
     static void initialize() { }
 
-    static void panel(GuiGraphics graphics, float x, float y, float width, float height, Identifier texture) {
+    static void panel(GuiGraphicsExtractor graphics, float x, float y, float width, float height, Identifier texture) {
         submit(graphics, x, y, width, height, 0xFFFFFFFF, texture, 1);
     }
 
-    static void hexagon(GuiGraphics graphics, float x, float y, float width, float height,
+    static void hexagon(GuiGraphicsExtractor graphics, float x, float y, float width, float height,
                         int color, Identifier texture, boolean completed) {
         submit(graphics, x, y, width, height, color, texture, completed ? 2 : 0);
     }
 
-    static void counter(GuiGraphics graphics, float x, float y, float width, float height,
+    static void counter(GuiGraphicsExtractor graphics, float x, float y, float width, float height,
                         Identifier texture, boolean shinyOutline) {
         submit(graphics, x, y, width, height, 0xFFFFFFFF, texture, shinyOutline ? 12 : 4);
     }
 
-    static void timer(GuiGraphics graphics, float x, float y, float width, float height, Identifier texture) {
+    static void timer(GuiGraphicsExtractor graphics, float x, float y, float width, float height, Identifier texture) {
         submit(graphics, x, y, width, height, 0xFFFFFFFF, texture, 16);
     }
 
-    private static void submit(GuiGraphics graphics, float x, float y, float width, float height,
+    private static void submit(GuiGraphicsExtractor graphics, float x, float y, float width, float height,
                                int color, Identifier texture, int flags) {
         if (width <= 0 || height <= 0) return;
         Element element = new Element(graphics, x, y, width, height, color, texture, flags);
         if (element.bounds != null && element.bounds.width() > 0 && element.bounds.height() > 0) {
-            graphics.guiRenderState.submitGuiElement(element);
+            graphics.guiRenderState.addGuiElement(element);
         }
     }
 
@@ -79,7 +82,7 @@ final class ProgressBarShader {
         private final float x, y, width, height, fringe;
         private final int color, packedWidth, packedHeight, animation, flags;
 
-        private Element(GuiGraphics graphics, float x, float y, float width, float height,
+        private Element(GuiGraphicsExtractor graphics, float x, float y, float width, float height,
                         int color, Identifier texture, int flags) {
             pose = new Matrix3x2f(graphics.pose());
             scissor = graphics.scissorStack.peek();

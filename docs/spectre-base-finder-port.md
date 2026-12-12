@@ -8,7 +8,7 @@ The port retains the current Base Finder module slot, activation preference, fav
 
 `SuspectObjects` retains the ten colored categories, block shapes, armor stands/item frames, range and 2,048-detail limit. Connected amethyst is grouped across chunk borders, with separate crystal-stage icons, measured maturity and a minimum cluster count. Kelp, vines, cave vines and bamboo use spatial lengths. Short/immature formations are optional. Bee evidence uses honey-bearing nests and crafted beehives. Natural growth remains inconclusive evidence.
 
-`BaseFinderPanel` adapts `SuspectPanel` to Minecraft 1.21.11's native `GuiGraphics`. It retains the projected connector, grouped nearby item counts, category legend, formation details and readable screen size. Projection uses the active world camera, view matrix and dynamic field of view. Donut's interface scale controls the card size; its independent material settings style the card.
+`BaseFinderPanel` adapts `SuspectPanel` to Minecraft 26.3's native `GuiGraphics`. It retains the projected connector, grouped nearby item counts, category legend, formation details and readable screen size. Projection uses the active world camera, view matrix and dynamic field of view. Donut's interface scale controls the card size; its independent material settings style the card.
 
 The current card uses a dark frosted-glass gradient with independent top/bottom colors and opacity stored in Base Finder settings. It shares the scene-backed GPU glass renderer with the ClickGUI while keeping the alert palette separate. Geist text, fine dividers and a subdued outline replace the former flat workspace-colored fill. Counts and detection data remain unchanged.
 

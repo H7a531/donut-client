@@ -84,8 +84,8 @@ public final class BlockEspController implements AutoCloseable {
             active = true;
         }
         var center = client.player.chunkPosition();
-        centerX = center.x;
-        centerZ = center.z;
+        centerX = center.x();
+        centerZ = center.z();
         total = (settings.radius * 2 + 1) * (settings.radius * 2 + 1);
         publish(client);
         if (failed) return;
@@ -109,7 +109,7 @@ public final class BlockEspController implements AutoCloseable {
                 generatorSeed = requestedSeed;
             }
             if (token != revision.get()) return null;
-            return new Result(token, chunk.toLong(), generator.predict(chunk.x, chunk.z));
+            return new Result(token, chunk.pack(), generator.predict(chunk.x(), chunk.z()));
         } catch (Exception error) {
             if (token != revision.get()) return null;
             throw new java.util.concurrent.CompletionException(error);
@@ -141,8 +141,8 @@ public final class BlockEspController implements AutoCloseable {
         var found = new ArrayList<OreMarker>();
         completed = 0;
         for (var entry : cache.entrySet()) {
-            ChunkPos chunk = new ChunkPos(entry.getKey());
-            if (Math.abs(chunk.x - centerX) > settings.radius || Math.abs(chunk.z - centerZ) > settings.radius) continue;
+            ChunkPos chunk = ChunkPos.unpack(entry.getKey());
+            if (Math.abs(chunk.x() - centerX) > settings.radius || Math.abs(chunk.z() - centerZ) > settings.radius) continue;
             completed++;
             for (var marker : entry.getValue()) {
                 if (marker.kind() == OreMarker.Kind.EMERALD ? !settings.emerald : !settings.coal) continue;
@@ -161,7 +161,7 @@ public final class BlockEspController implements AutoCloseable {
         int distance = Integer.MAX_VALUE;
         for (int z = -radius; z <= radius; z++) for (int x = -radius; x <= radius; x++) {
             int cx = centerX + x, cz = centerZ + z;
-            if (Math.abs((long) cx) > 1_874_999 || Math.abs((long) cz) > 1_874_999 || cached.contains(ChunkPos.asLong(cx, cz))) continue;
+            if (Math.abs((long) cx) > 1_874_999 || Math.abs((long) cz) > 1_874_999 || cached.contains(ChunkPos.pack(cx, cz))) continue;
             int squared = x * x + z * z;
             if (squared < distance) { nearest = new ChunkPos(cx, cz); distance = squared; }
         }

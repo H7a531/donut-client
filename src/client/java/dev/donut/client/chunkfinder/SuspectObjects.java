@@ -41,7 +41,7 @@ public final class SuspectObjects {
         if(b instanceof AbstractChestBlock<?>||b instanceof BarrelBlock||b instanceof ShulkerBoxBlock)return Category.CONTAINERS;
         if(b instanceof HopperBlock)return Category.HOPPERS;
         if(b instanceof PistonBaseBlock||b instanceof AbstractFurnaceBlock||b instanceof DispenserBlock||b instanceof ObserverBlock||b instanceof CrafterBlock||b instanceof BrewingStandBlock)return Category.MACHINES;
-        if(b instanceof RedStoneWireBlock||b instanceof DiodeBlock||b instanceof RedstoneTorchBlock||b instanceof LeverBlock||b instanceof ButtonBlock||b instanceof BasePressurePlateBlock||b instanceof TripWireHookBlock||b==Blocks.REDSTONE_BLOCK||b==Blocks.REDSTONE_LAMP||b==Blocks.DAYLIGHT_DETECTOR||b==Blocks.TARGET)return Category.REDSTONE;
+        if(b instanceof RedstoneWireBlock||b instanceof DiodeBlock||b instanceof RedstoneTorchBlock||b instanceof LeverBlock||b instanceof ButtonBlock||b instanceof BasePressurePlateBlock||b instanceof TripWireHookBlock||b==Blocks.REDSTONE_BLOCK||b==Blocks.REDSTONE_LAMP||b==Blocks.DAYLIGHT_DETECTOR||b==Blocks.TARGET)return Category.REDSTONE;
         if(b instanceof SpawnerBlock||b instanceof TrialSpawnerBlock)return Category.SPAWNERS;
         if(b==Blocks.AMETHYST_BLOCK||b==Blocks.BUDDING_AMETHYST||ActivityClues.kind(state)==ActivityClues.Kind.AMETHYST)return Category.GEODES;
         if(ActivityClues.kind(state)!=null)return Category.GROWTH;

@@ -1,28 +1,28 @@
 package dev.donut.client.gui;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 
-import java.util.OptionalInt;
 
 /**
  * Scene-backed frosted glass, submitted through the normal GUI renderer so scissor,
@@ -32,22 +32,22 @@ import java.util.OptionalInt;
  */
 public final class GlassPanel {
     // Standard vertex attributes carry per-panel data, allowing GUI batch merging.
-    private static final VertexFormat FORMAT = VertexFormat.builder()
-            .add("Position", VertexFormatElement.POSITION)
-            .add("Color", VertexFormatElement.COLOR)
-            .add("UV0", VertexFormatElement.UV0)
-            .add("UV1", VertexFormatElement.UV1)
-            .add("UV2", VertexFormatElement.UV2)
+    private static final VertexFormat FORMAT = VertexFormat.builder(0)
+            .addAttribute("Position", GpuFormat.RGB32_FLOAT)
+            .addAttribute("Color", GpuFormat.RGBA8_UNORM)
+            .addAttribute("UV0", GpuFormat.RG32_FLOAT)
+            .addAttribute("UV1", GpuFormat.RG16_SINT)
+            .addAttribute("UV2", GpuFormat.RG16_SINT)
             .build();
     private static final RenderPipeline GLASS = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
                     .withLocation(id("pipeline/glass"))
                     .withVertexShader(id("core/glass"))
                     .withFragmentShader(id("core/glass"))
-                    .withSampler("Sampler0")
-                    .withVertexFormat(FORMAT, VertexFormat.Mode.QUADS)
+                    .withBindGroupLayout(BindGroupLayout.builder().withUniform("Sampler0", UniformType.COMBINED_IMAGE_SAMPLER).build())
+                    .withVertexBinding(0, FORMAT).withPrimitiveTopology(PrimitiveTopology.QUADS)
                     .withCull(false)
-                    .withDepthWrite(false)
+                    .withDepthStencilState(java.util.Optional.empty())
                     .build());
     private static final RenderPipeline BLUR_HORIZONTAL = blurPipeline("glass_blur_horizontal", true);
     private static final RenderPipeline BLUR_VERTICAL = blurPipeline("glass_blur_vertical", false);
@@ -62,18 +62,18 @@ public final class GlassPanel {
     public static void initialize() { }
 
     /** Color RGB is the glass tint, and alpha is the caller's animation opacity. */
-    public static void draw(GuiGraphics g, float x, float y, float w, float h,
+    public static void draw(GuiGraphicsExtractor g, float x, float y, float w, float h,
                             float radius, int color, float frost) {
         drawGradient(g, x, y, w, h, radius, color, color, frost);
     }
 
-    public static void drawGradient(GuiGraphics g, float x, float y, float w, float h,
+    public static void drawGradient(GuiGraphicsExtractor g, float x, float y, float w, float h,
                                     float radius, int topColor, int bottomColor, float frost) {
         if (w <= 0 || h <= 0 || ((topColor | bottomColor) >>> 24) == 0) return;
         Panel state = new Panel(g, x, y, w, h, radius, topColor, bottomColor, frost);
         if (state.bounds == null || state.bounds.width() <= 0 || state.bounds.height() <= 0) return;
         requested = true;
-        g.guiRenderState.submitGuiElement(state);
+        g.guiRenderState.addGuiElement(state);
     }
 
     /** Called by GuiRendererMixin after extraction, before its GUI render passes. */
@@ -85,7 +85,7 @@ public final class GlassPanel {
         }
         requested = false;
         RenderSystem.assertOnRenderThread();
-        GpuTextureView scene = Minecraft.getInstance().getMainRenderTarget().getColorTextureView();
+        GpuTextureView scene = Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView();
         if (scene == null) return;
         int w = Math.max(1, (scene.getWidth(0) + 1) / 2);
         int h = Math.max(1, (scene.getHeight(0) + 1) / 2);
@@ -93,9 +93,9 @@ public final class GlassPanel {
             releaseTextures();
             int usage = GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT;
             var device = RenderSystem.getDevice();
-            horizontal = device.createTexture("Donut glass horizontal", usage, TextureFormat.RGBA8, w, h, 1, 1);
+            horizontal = device.createTexture("Donut glass horizontal", usage, GpuFormat.RGBA8_UNORM, w, h, 1, 1);
             horizontalView = device.createTextureView(horizontal);
-            blurred = device.createTexture("Donut glass scene", usage, TextureFormat.RGBA8, w, h, 1, 1);
+            blurred = device.createTexture("Donut glass scene", usage, GpuFormat.RGBA8_UNORM, w, h, 1, 1);
             blurredView = device.createTextureView(blurred);
         }
         blur(BLUR_HORIZONTAL, scene, horizontalView);
@@ -110,10 +110,10 @@ public final class GlassPanel {
 
     private static void blur(RenderPipeline pipeline, GpuTextureView source, GpuTextureView destination) {
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "Donut glass frost", destination, OptionalInt.empty())) {
-            pass.setPipeline(pipeline);
-            pass.bindTexture("Sampler0", source, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.draw(0, 3);
+                () -> "Donut glass frost", destination, java.util.Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+            pass.setUniform("Sampler0", source, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.draw(3, 1, 0, 0);
         }
     }
 
@@ -132,10 +132,11 @@ public final class GlassPanel {
                 .withVertexShader("core/screenquad")
                 .withFragmentShader(id("core/glass_blur"))
                 .withShaderDefine(horizontal ? "HORIZONTAL" : "VERTICAL")
-                .withSampler("Sampler0")
-                .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
-                .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-                .withDepthWrite(false)
+                .withBindGroupLayout(BindGroupLayout.builder().withUniform("Sampler0", UniformType.COMBINED_IMAGE_SAMPLER).build())
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .withColorTargetState(ColorTargetState.DEFAULT)
+                
+                .withDepthStencilState(java.util.Optional.empty())
                 .withCull(false)
                 .build());
     }
@@ -150,7 +151,7 @@ public final class GlassPanel {
         private final float x, y, w, h, fringe;
         private final int topColor, bottomColor, packedWidth, packedHeight, packedRadius, packedFrost;
 
-        private Panel(GuiGraphics g, float x, float y, float w, float h,
+        private Panel(GuiGraphicsExtractor g, float x, float y, float w, float h,
                       float radius, int topColor, int bottomColor, float frost) {
             this.pose = new Matrix3x2f(g.pose());
             this.scissor = g.scissorStack.peek();

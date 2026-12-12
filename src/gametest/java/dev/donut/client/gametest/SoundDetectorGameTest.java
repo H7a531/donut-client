@@ -28,7 +28,7 @@ public final class SoundDetectorGameTest implements FabricClientGameTest {
             settings.applyPreset("Base activity"); settings.enabled = true;
             settings.warmupSeconds = 0; settings.suppressSelf = false; settings.suppressProbableSelf = false;
             settings.showInMenus = true; settings.chime = false; settings.worldMarkers = true;
-            mc.options.guiScale().set(2); mc.resizeDisplay(); controller.disconnect();
+            mc.options.guiScale().set(2); mc.resizeGui(); controller.disconnect();
         });
         context.getInput().resizeWindow(1280,800);
         try (var world = context.worldBuilder().create()) {
@@ -39,7 +39,7 @@ public final class SoundDetectorGameTest implements FabricClientGameTest {
             server.runCommand("setblock 44 65 0 minecraft:piston[facing=east]");
             server.runCommand("setblock 48 65 0 minecraft:note_block");
             server.runCommand("tp @a 0.5 65 0.5 0 0");
-            context.waitTicks(15); world.getClientWorld().waitForChunksRender();
+            context.waitTicks(15); world.getConnection().waitForChunksRender();
             require(SoundCatalog.coverage().size() == BuiltInRegistries.BLOCK.size(), "Block catalog is incomplete");
             require(SoundCatalog.candidates("minecraft:block.stone.break").size() > 1, "Shared material sound guessed one block");
             server.runOnServer(mc -> ((ChestBlockEntity)mc.overworld().getBlockEntity(new BlockPos(40,65,0)))
@@ -64,10 +64,10 @@ public final class SoundDetectorGameTest implements FabricClientGameTest {
             context.waitFor(mc -> controller.history().stream().anyMatch(i -> i.soundId().equals("minecraft:block.barrel.open")));
             context.runOnClient(mc -> mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set((double)master));
             int beforePreview = context.computeOnClient(mc -> controller.history().size());
-            context.runOnClient(mc -> mc.setScreen(new SoundAlertEditorScreen(null, config, () -> {}, false)));
+            context.runOnClient(mc -> mc.gui.setScreen(new SoundAlertEditorScreen(null, config, () -> {}, false)));
             context.waitTicks(3);
             context.takeScreenshot(TestScreenshotOptions.of("sound-detector-02-editor").withSize(1280,800));
-            context.runOnClient(mc -> mc.setScreen(null));
+            context.runOnClient(mc -> mc.gui.setScreen(null));
             require(context.computeOnClient(mc -> controller.history().size()) == beforePreview, "Preview generated activity");
             GuiTestInput.openAnimated(context, () -> new DonutScreen(config, () -> {}));
             GuiTestInput.click(context,"search"); GuiTestInput.type(context,"sound detector");
@@ -81,7 +81,7 @@ public final class SoundDetectorGameTest implements FabricClientGameTest {
                 controller.disconnect();
                 try { for (var field : SoundDetectorSettings.class.getFields()) if (!Modifier.isStatic(field.getModifiers()) && !field.getName().equals("profiles")) field.set(settings,field.get(original)); }
                 catch (ReflectiveOperationException error) { throw new AssertionError(error); }
-                mc.options.guiScale().set(oldScale); mc.resizeDisplay();
+                mc.options.guiScale().set(oldScale); mc.resizeGui();
             });
         }
     }

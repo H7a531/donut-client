@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Adapted from Spectre 26.2 by 4ldenz for Donut / Minecraft 1.21.11.
+// Adapted from Spectre 26.2 by 4ldenz for Donut / Minecraft 26.3.
 package dev.donut.client.spectrebuilder;
 
 import java.util.*;
@@ -9,7 +9,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.ClipContext;
@@ -80,12 +80,12 @@ public final class CreativeBuilder {
             if(!actual.isAir()&&!actual.equals(entry.getValue()))throw new IllegalArgumentException("Occupied build cell at "+entry.getKey()+": "+actual);
         }
         for(var step:planned)if(!hasItem(step.item))throw new IllegalArgumentException("Missing inventory item: "+step.item);
-        planned.sort(Comparator.comparingInt((Step s)->s.fluid?3:s.state.getBlock() instanceof RedStoneWireBlock||s.state.getBlock() instanceof DiodeBlock?2:s.state.getBlock() instanceof HopperBlock||s.state.getBlock() instanceof PistonBaseBlock?1:0)
+        planned.sort(Comparator.comparingInt((Step s)->s.fluid?3:s.state.getBlock() instanceof RedstoneWireBlock||s.state.getBlock() instanceof DiodeBlock?2:s.state.getBlock() instanceof HopperBlock||s.state.getBlock() instanceof PistonBaseBlock?1:0)
             .thenComparingInt(s->s.pos.getY()).thenComparingInt(s->s.pos.getZ()).thenComparingInt(s->(s.pos.getZ()&1)==0?s.pos.getX():-s.pos.getX()));
         steps=List.copyOf(planned);expected=Map.copyOf(targets);world=mc.level;index=wait=age=settle=travelStage=attempts=0;approach=null;confirmed=null;
         oldSlot=mc.player.getInventory().getSelectedSlot();oldFlying=mc.player.getAbilities().flying;
         mc.player.getAbilities().flying=false;mc.player.onUpdateAbilities();observed=null;cooldown=0;running=true;paused=false;
-        status="Building 0 / "+steps.size();mc.setScreen(null);
+        status="Building 0 / "+steps.size();mc.gui.setScreen(null);
     }
     private static boolean hasItem(Item item){var inv=Minecraft.getInstance().player.getInventory();for(int i=0;i<36;i++)if(inv.getItem(i).is(item))return true;return false;}
     private boolean select(Item item){
@@ -93,7 +93,7 @@ public final class CreativeBuilder {
         if(inv.getSelectedItem().is(item))return true;
         for(int i=0;i<36;i++)if(inv.getItem(i).is(item)){
             if(i<9)inv.setSelectedSlot(i);
-            else mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId,i,inv.getSelectedSlot(),ClickType.SWAP,mc.player);
+            else mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId,i,inv.getSelectedSlot(),ContainerInput.SWAP,mc.player);
             wait=3;return false;
         }
         throw new IllegalStateException("Inventory no longer contains "+item);
@@ -103,7 +103,7 @@ public final class CreativeBuilder {
         for(var property:wanted.getProperties()){
             String name=property.getName();
             if(Set.of("powered","power","locked","extended","enabled","delay").contains(name))continue;
-            if(wanted.getBlock() instanceof RedStoneWireBlock&&Set.of("north","south","east","west").contains(name))continue;
+            if(wanted.getBlock() instanceof RedstoneWireBlock&&Set.of("north","south","east","west").contains(name))continue;
             if(!wanted.getValue(property).equals(actual.getValue(property)))return false;
         }
         return true;
@@ -112,7 +112,7 @@ public final class CreativeBuilder {
         if(!running)return;
         if(mc.level!=world||mc.player==null||mc.getSingleplayerServer()==null||!mc.player.getAbilities().instabuild){finish("Stopped: world or game mode changed");return;}
         if(dev.donut.client.freecam.FreecamController.enabled()||!mc.player.isAlive()||mc.player.isPassenger()){finish("Stopped: player unavailable, riding or Freecam active");return;}
-        if(paused||mc.screen!=null||mc.isPaused()){GroundNavigator.release(mc);return;}
+        if(paused||mc.gui.screen()!=null||mc.isPaused()){GroundNavigator.release(mc);return;}
         try{
             if(cooldown>0)cooldown--;
             if(++age>1500)throw new IllegalStateException("No progress: build needs a clear walking route or scaffolding");
@@ -179,7 +179,7 @@ public final class CreativeBuilder {
             if(++attempts>5)throw new IllegalStateException("Server rejected five placement attempts at "+step.pos);
             if(step.fluid)mc.gameMode.useItem(mc.player,InteractionHand.MAIN_HAND);
             else mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,visible);
-            mc.player.swing(InteractionHand.MAIN_HAND);observed=null;cooldown=5;wait=3;
+            mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getItemInHand(InteractionHand.MAIN_HAND).getInteractAnimation(), false);observed=null;cooldown=5;wait=3;
         }catch(Exception ex){finish("Stopped: "+ex.getMessage());}
     }
     private void advance(){

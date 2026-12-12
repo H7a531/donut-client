@@ -53,14 +53,14 @@ final class BaseFinderTestHarness implements AutoCloseable {
 
     SuspectObjects.Focus focus() {
         return context.computeOnClient(client -> {
-            var camera = client.gameRenderer.getMainCamera();
+            var camera = client.gameRenderer.mainCamera();
             var direction = camera.forwardVector();
             return SuspectObjects.focus(scanner.snapshot(), camera.position(), new Vec3(direction.x(), direction.y(), direction.z()), config.chunkFinder.objectRange);
         });
     }
 
     void screenshot(String name) {
-        context.runOnClient(client -> { client.getToastManager().clear(); client.gui.getChat().clearMessages(false); });
+        context.runOnClient(client -> { client.gui.toastManager().clear(); client.gui.hud.getChat().clearMessages(false); });
         context.waitTick();
         context.takeScreenshot(TestScreenshotOptions.of(name).withSize(1280, 800));
     }

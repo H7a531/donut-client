@@ -1,16 +1,18 @@
 package dev.donut.client.mixin;
 
 import dev.donut.client.freecam.FreecamController;
-import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(LevelRenderer.class)
+@Mixin(Camera.class)
 abstract class LevelRendererMixin {
-    // Render terrain as a spectator when the virtual camera enters an opaque block.
-    @ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;cullTerrain(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;Z)V"), index = 2)
-    private boolean donut$freecamTerrain(boolean spectator) {
-        return spectator || FreecamController.enabled();
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
+    private void donut$freecamTerrain(CameraRenderState state, DeltaTracker delta, CallbackInfo ci) {
+        if (FreecamController.enabled()) state.smartCull = false;
     }
 }

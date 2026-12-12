@@ -88,7 +88,7 @@ public final class ChunkFinderScanner {
       }
    }
 
-   /** 1.21.11 defers packet light application; observe it after vanilla's queued task. */
+   /** 26.3 defers packet light application; observe it after vanilla's queued task. */
    public static void lightQueued(ClientLevel level, int x, int z) {
       if (level == null || INSTANCES.stream().noneMatch(reference -> {
          var scanner = reference.get();
@@ -98,7 +98,7 @@ public final class ChunkFinderScanner {
          for (var reference : INSTANCES) {
             var scanner = reference.get();
             if (scanner != null && scanner.lastLevel == level && scanner.config.chunkFinder.enabled
-                    && scanner.config.chunkFinder.method.equals("ANBS+ Scan")) scanner.pendingLight.add(ChunkPos.asLong(x, z));
+                    && scanner.config.chunkFinder.method.equals("ANBS+ Scan")) scanner.pendingLight.add(ChunkPos.pack(x, z));
          }
       });
    }
@@ -112,7 +112,6 @@ public final class ChunkFinderScanner {
    public void clear() { clearAll(); lastLevel = null; appliedSettings = null; scans = 0; }
 
    private void clearAll() {
-      glow.clear();
       this.activityReports.clear();
       this.objectReports.clear();this.lightReports.clear();this.markers=List.of();this.objectAge=0;this.detailLimited=false;
       this.heat.clear();
@@ -139,10 +138,10 @@ public final class ChunkFinderScanner {
          int radius = mc.options.renderDistance().get() + 1;
          ChunkPos center = mc.player.chunkPosition();
 
-         for (int x = center.x - radius; x <= center.x + radius; x++) {
-            for (int z = center.z - radius; z <= center.z + radius; z++) {
+         for (int x = center.x() - radius; x <= center.x() + radius; x++) {
+            for (int z = center.z() - radius; z <= center.z() + radius; z++) {
                if (isLoaded(mc.level, x, z)) {
-                  this.enqueue(ChunkPos.asLong(x, z));
+                  this.enqueue(ChunkPos.pack(x, z));
                }
             }
          }
@@ -157,11 +156,11 @@ public final class ChunkFinderScanner {
 
    private void onPacketApplied(Packet<?> packet) {
       if (packet instanceof ClientboundLevelChunkWithLightPacket chunk) {
-         this.enqueue(ChunkPos.asLong(chunk.getX(), chunk.getZ()));
+         this.enqueue(ChunkPos.pack(chunk.x(), chunk.z()));
       } else if (packet instanceof ClientboundLightUpdatePacket light && config.chunkFinder.method.equals("ANBS+ Scan")) {
-         this.pendingLight.add(ChunkPos.asLong(light.getX(), light.getZ()));
+         this.pendingLight.add(ChunkPos.pack(light.x(), light.z()));
       } else if(packet instanceof net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket forget){
-         this.forgetChunk(ChunkPos.asLong(forget.pos().x,forget.pos().z));
+         this.forgetChunk(ChunkPos.pack(forget.pos().x(),forget.pos().z()));
       } else {
          if(packet instanceof net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket block)blockChanged(block.getPos(),block.getBlockState());
          else if(packet instanceof net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket section)section.runUpdates(this::blockChanged);
@@ -280,7 +279,7 @@ public final class ChunkFinderScanner {
    private static void forArea(int cx, int cz, int r, LongConsumer action) {
       for (int dx = -r; dx <= r; dx++) {
          for (int dz = -r; dz <= r; dz++) {
-            action.accept(ChunkPos.asLong(cx + dx, cz + dz));
+            action.accept(ChunkPos.pack(cx + dx, cz + dz));
          }
       }
    }
@@ -326,32 +325,21 @@ public final class ChunkFinderScanner {
       if (config.chunkFinder.method.equals("ANBS+ Scan")) {
          var hits=new ArrayList<BlockPos>();
          int cells=this.glow.scan(level,chunk,pos->{if(hits.size()<2048)hits.add(BlockPos.of(pos));});
-         long key=ChunkPos.asLong(chunk.getPos().x,chunk.getPos().z);
+         long key=ChunkPos.pack(chunk.getPos().x(),chunk.getPos().z());
          if(hits.isEmpty())lightReports.remove(key);else lightReports.put(key,List.copyOf(hits));
          return new ChunkFinderScanner.ChunkScore(cells / 12, false);
       } else {
          LevelChunkSection[] sections = chunk.getSections();
          int minSectionY = chunk.getMinSectionY();
          ChunkPos pos = chunk.getPos();
-         boolean paletteOnly = isDonutFolia();
          int grown = 0;
          int ungrown = 0;
-         boolean sawBud = false;
-         boolean sawCluster = false;
          MutableBlockPos cursor = new MutableBlockPos();
 
          for (int i = 0; i < sections.length; i++) {
             LevelChunkSection section = sections[i];
             if (section != null && !section.hasOnlyAir()) {
-               if (paletteOnly) {
-                  if (!sawBud && section.maybeHas(ChunkFinderScanner::isBud)) {
-                     sawBud = true;
-                  }
-
-                  if (!sawCluster && section.maybeHas(statex -> statex.is(Blocks.AMETHYST_CLUSTER))) {
-                     sawCluster = true;
-                  }
-               } else if (section.maybeHas(ChunkFinderScanner::isAmethystGrowth)) {
+               if (section.maybeHas(ChunkFinderScanner::isAmethystGrowth)) {
                   int baseY = minSectionY + i << 4;
 
                   for (int x = 0; x < 16; x++) {
@@ -376,14 +364,6 @@ public final class ChunkFinderScanner {
             }
          }
 
-         if (paletteOnly) {
-            if (sawBud) {
-               ungrown++;
-            } else if (sawCluster) {
-               grown++;
-            }
-         }
-
          return new ChunkFinderScanner.ChunkScore(grown, ungrown > 0);
       }
    }
@@ -395,16 +375,6 @@ public final class ChunkFinderScanner {
 
    private static boolean isAmethystGrowth(BlockState state) {
       return state.is(Blocks.AMETHYST_CLUSTER) || isBud(state);
-   }
-
-   private static boolean isDonutFolia() {
-      ClientPacketListener connection = Minecraft.getInstance().getConnection();
-      if (connection == null) {
-         return false;
-      } else {
-         String brand = connection.serverBrand();
-         return brand != null && brand.contains("DonutFolia");
-      }
    }
 
    private Long2IntOpenHashMap computeVisible(ClientLevel level) {
@@ -453,7 +423,7 @@ public final class ChunkFinderScanner {
 
       for (int dx = -reach; dx <= reach; dx++) {
          for (int dz = -reach; dz <= reach; dz++) {
-            if ((dx != 0 || dz != 0) && field.get(ChunkPos.asLong(cx + dx, cz + dz)) > value) {
+            if ((dx != 0 || dz != 0) && field.get(ChunkPos.pack(cx + dx, cz + dz)) > value) {
                return false;
             }
          }
@@ -467,7 +437,7 @@ public final class ChunkFinderScanner {
 
       for (int dx = -1; dx <= 1; dx++) {
          for (int dz = -1; dz <= 1; dz++) {
-            if ((dx != 0 || dz != 0) && this.scannedChunks.contains(ChunkPos.asLong(cx + dx, cz + dz))) {
+            if ((dx != 0 || dz != 0) && this.scannedChunks.contains(ChunkPos.pack(cx + dx, cz + dz))) {
                count++;
             }
          }
@@ -525,7 +495,7 @@ public final class ChunkFinderScanner {
 
    private boolean selectedClue(BlockState state){var kind=ActivityClues.kind(state);return kind!=null&&config.chunkFinder.clueEnabled(kind);}
    private void blockChanged(net.minecraft.core.BlockPos pos,BlockState state){
-      long key=ChunkPos.asLong(pos.getX()>>4,pos.getZ()>>4);
+      long key=ChunkPos.pack(pos.getX()>>4,pos.getZ()>>4);
       if(config.chunkFinder.method.equals("Activity clues")) {
          if(this.activityReports.containsKey(key)||this.objectReports.containsKey(key)||SuspectObjects.category(state)!=null)this.enqueue(key);
       } else {
@@ -533,10 +503,10 @@ public final class ChunkFinderScanner {
          // A bud can attach to a support block in the adjacent chunk. Removing or
          // replacing that support changes the bud's classification there too.
          int cx=pos.getX()>>4, cz=pos.getZ()>>4;
-         if((pos.getX()&15)==0)this.enqueue(ChunkPos.asLong(cx-1,cz));
-         if((pos.getX()&15)==15)this.enqueue(ChunkPos.asLong(cx+1,cz));
-         if((pos.getZ()&15)==0)this.enqueue(ChunkPos.asLong(cx,cz-1));
-         if((pos.getZ()&15)==15)this.enqueue(ChunkPos.asLong(cx,cz+1));
+         if((pos.getX()&15)==0)this.enqueue(ChunkPos.pack(cx-1,cz));
+         if((pos.getX()&15)==15)this.enqueue(ChunkPos.pack(cx+1,cz));
+         if((pos.getZ()&15)==0)this.enqueue(ChunkPos.pack(cx,cz-1));
+         if((pos.getZ()&15)==15)this.enqueue(ChunkPos.pack(cx,cz+1));
       }
    }
 

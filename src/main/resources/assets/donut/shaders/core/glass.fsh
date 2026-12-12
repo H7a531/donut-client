@@ -1,15 +1,16 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 uniform sampler2D Sampler0;
 
-in vec4 vertexColor;
-in vec2 localPosition;
-in vec2 sceneUV;
-flat in vec2 panelSize;
-flat in float cornerRadius;
-flat in float frost;
+layout(location = 0) in vec4 vertexColor;
+layout(location = 1) in vec2 localPosition;
+layout(location = 2) in vec2 sceneUV;
+layout(location = 3) flat in vec2 panelSize;
+layout(location = 4) flat in float cornerRadius;
+layout(location = 5) flat in float frost;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 float roundedDistance(vec2 p, vec2 halfSize, float radius) {
     vec2 q = abs(p) - halfSize + radius;

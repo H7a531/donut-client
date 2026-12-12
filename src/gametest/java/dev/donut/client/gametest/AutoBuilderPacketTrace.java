@@ -34,7 +34,7 @@ public final class AutoBuilderPacketTrace {
         } else if (packet instanceof ServerboundClientTickEndPacket) {
             tickEnds++; movements=0;
         } else if (packet instanceof ServerboundUseItemOnPacket placement) {
-            int sequence=placement.getSequence();
+            int sequence=placement.sequence();
             if ((sequence<=0 || sequence<=lastSequence) && violation==null)
                 violation="Invalid placement sequence " + sequence + " after " + lastSequence;
             lastSequence=sequence; placements++;

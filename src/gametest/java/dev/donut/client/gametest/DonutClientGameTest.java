@@ -25,7 +25,7 @@ public final class DonutClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -16 64 -8 16 64 16 minecraft:smooth_stone");
             createGlassScene(world.getServer());
             context.waitTicks(5);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             GuiTestInput.openAnimated(context, () -> new DonutScreen(config, saves::incrementAndGet));
             GuiTestInput.assertGlassReady(context);
             GuiTestInput.assertModuleRows(context, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);

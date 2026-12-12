@@ -16,7 +16,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 public final class AimAssistController {
     private static final double RETAIN_RANGE_MARGIN = 1.0;
@@ -73,12 +73,12 @@ public final class AimAssistController {
         }
         if (combatBusy || FreecamController.enabled() || AutoBuilderController.get().isRunning()
                 || BuilderPlacement.placing() || client.getCameraEntity() != player
-                || client.screen != null || client.isPaused() || !client.isWindowActive()) {
+                || client.gui.screen() != null || client.isPaused() || !client.isWindowActive()) {
             lastFrame = 0;
             return;
         }
         if (player.isUsingItem() || client.options.keyUse.isDown()
-                || GLFW.glfwGetMouseButton(client.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS
+                || client.mouseHandler.isRightPressed()
                 || !allowsItem(player.getMainHandItem(), settings) || settings.range <= 0) {
             clearTracking();
             return;

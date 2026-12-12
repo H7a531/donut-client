@@ -1,6 +1,6 @@
 package dev.donut.client.gui;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import static dev.donut.client.gui.UiPaint.alpha;
 import static dev.donut.client.gui.UiPaint.blend;
@@ -30,7 +30,7 @@ final class ClickGuiParticles {
     }
 
     /** Draw in viewport coordinates before the panel, inside its opening/closing fade. */
-    void render(GuiGraphics g, int viewportWidth, int viewportHeight,
+    void render(GuiGraphicsExtractor g, int viewportWidth, int viewportHeight,
                 float panelX, float panelY, float panelW, float panelH,
                 int accent, double frameSeconds) {
         seconds += Math.clamp(frameSeconds, 0, .1);

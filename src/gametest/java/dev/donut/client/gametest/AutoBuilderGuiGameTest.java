@@ -27,7 +27,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
+
 
 /** Production popup input, compressed files, ghost rendering and Creative material access. */
 public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
@@ -52,7 +52,7 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             builder.setSchematic(null); builder.setPreviewVisible(false);
             client.options.guiScale().set(1);
-            client.resizeDisplay();
+            client.resizeGui();
         });
         context.getInput().resizeWindow(1280, 800);
         try (var world = context.worldBuilder().create()) {
@@ -61,7 +61,7 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -10 64 -12 20 64 20 minecraft:smooth_stone");
             world.getServer().runCommand("tp @a 3.5 65 10.5 180 18");
             context.waitTicks(5);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
 
             GuiTestInput.openAnimated(context, () -> new DonutScreen(config, saves::incrementAndGet));
 
@@ -82,7 +82,7 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
                     "Blatant search must remain restricted to its category");
             GuiTestInput.click(context, "tab3");
             GuiTestInput.click(context, "keybind3");
-            context.getInput().pressKey(GLFW.GLFW_KEY_F7);
+            context.getInput().pressKey(InputConstants.KEY_F7);
             context.runOnClient(client -> require(ModuleKeybinds.mapping(3).saveString().equals("key.keyboard.f7"),
                     "AutoBuilder key capture failed"));
             GuiTestInput.click(context, "favorite3");
@@ -116,7 +116,7 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
             context.runOnClient(client -> require(builder.schematic().name().equals("AutoBuilder House"), "Previous schematic failed"));
             chooseFile(context, invalidFile);
             context.runOnClient(client -> {
-                require(((String) field(client.screen, "message")).startsWith("Invalid schematic:"), "Invalid files need a clear validation error");
+                require(((String) field(client.gui.screen(), "message")).startsWith("Invalid schematic:"), "Invalid files need a clear validation error");
                 require(builder.schematic().name().equals("AutoBuilder House"), "An invalid file replaced the valid schematic");
             });
             chooseFile(context, houseFile);
@@ -138,14 +138,14 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
             enterCoordinate(context, 0, "0");
             // Invalid coordinates must prevent the requested preview action.
             click(context, "coordinate0"); type(context, "99999999999"); click(context, "preview");
-            context.runOnClient(client -> require(client.screen instanceof AutoBuilderScreen && !builder.previewVisible(),
+            context.runOnClient(client -> require(client.gui.screen() instanceof AutoBuilderScreen && !builder.previewVisible(),
                     "Invalid coordinates started a preview at an unintended origin"));
             enterCoordinate(context, 0, "0");
-            context.runOnClient(client -> require(!((String) field(client.screen, "message")).startsWith("Invalid coordinates."),
+            context.runOnClient(client -> require(!((String) field(client.gui.screen(), "message")).startsWith("Invalid coordinates."),
                     "A corrected coordinate left its validation error visible"));
 
             context.runOnClient(client -> {
-                Screen screen = client.screen;
+                Screen screen = client.gui.screen();
                 Object model = field(screen, "model");
                 double yaw = number(model, "yaw"), zoom = number(model, "zoom");
                 Bounds bounds = find(screen, "model");
@@ -161,7 +161,7 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
             int priorSaves = saves.get();
             click(context, "opacityUp");
             require(saves.get() > priorSaves && config.autoBuilder.previewOpacity > .28, "Preview opacity did not save");
-            context.runOnClient(client -> { client.options.guiScale().set(2); client.resizeDisplay(); });
+            context.runOnClient(client -> { client.options.guiScale().set(2); client.resizeGui(); });
             settle(context);
             screenshot(context, "autobuilder-04-preview-scaled");
 
@@ -172,7 +172,7 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
             context.waitTicks(4);
             click(context, "materials"); settle(context);
             context.runOnClient(client -> {
-                MaterialTracker.Snapshot snapshot = (MaterialTracker.Snapshot) field(client.screen, "materials");
+                MaterialTracker.Snapshot snapshot = (MaterialTracker.Snapshot) field(client.gui.screen(), "materials");
                 MaterialTracker.Row planks = snapshot.rows().stream().filter(row -> row.item() == Items.OAK_PLANKS).findFirst().orElseThrow();
                 MaterialTracker.Row slabs = snapshot.rows().stream().filter(row -> row.item() == Items.OAK_SLAB).findFirst().orElseThrow();
                 require(planks.correct() == 1 && planks.hotbar() == 8 && planks.inventory() == 12, "Materials stock or correct count is wrong");
@@ -180,9 +180,9 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
             });
             require(visible(context, "getMaterials") && !visible(context, "rotate"), "Materials modal should block the positioned controls");
             click(context, "materialSearch"); type(context, "slab");
-            context.runOnClient(client -> require(((String) field(client.screen, "searchQuery")).equals("slab"), "Materials search failed"));
+            context.runOnClient(client -> require(((String) field(client.gui.screen(), "searchQuery")).equals("slab"), "Materials search failed"));
             screenshot(context, "autobuilder-05-materials-search");
-            key(context, GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_CONTROL); key(context, GLFW.GLFW_KEY_BACKSPACE, 0);
+            key(context, InputConstants.KEY_A, InputConstants.MOD_CONTROL); key(context, InputConstants.KEY_BACKSPACE, 0);
             screenshot(context, "autobuilder-06-materials-creative");
             click(context, "getMaterials");
             context.waitTicks(4);
@@ -198,23 +198,23 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
             enterCoordinate(context, 0, "1000000");
             click(context, "materials"); settle(context);
             context.runOnClient(client -> {
-                MaterialTracker.Snapshot snapshot = (MaterialTracker.Snapshot) field(client.screen, "materials");
+                MaterialTracker.Snapshot snapshot = (MaterialTracker.Snapshot) field(client.gui.screen(), "materials");
                 require(snapshot.unknownBlocks() == snapshot.totalBlocks(), "Unloaded build positions must remain unknown");
             });
             screenshot(context, "autobuilder-07b-materials-unloaded");
             click(context, "closeMaterials"); settle(context);
             enterCoordinate(context, 0, "0");
-            context.runOnClient(client -> { client.options.guiScale().set(1); client.resizeDisplay(); }); settle(context);
+            context.runOnClient(client -> { client.options.guiScale().set(1); client.resizeGui(); }); settle(context);
             world.getServer().runCommand("tp @a 4.5 66 14.5 180 14");
             click(context, "preview");
             context.waitForScreen(null);
             context.runOnClient(client -> require(builder.previewVisible() && !builder.isRunning(), "Showing the ghost must not start building"));
-            world.getClientWorld().waitForChunksRender(false);
+            world.getConnection().waitForChunksRender(false);
             screenshot(context, "autobuilder-08-world-ghost");
 
             // The assigned production shortcut opens the manager from ordinary gameplay.
             context.waitTicks(2);
-            context.getInput().pressKey(GLFW.GLFW_KEY_F7);
+            context.getInput().pressKey(InputConstants.KEY_F7);
             context.waitForScreen(AutoBuilderScreen.class); settle(context);
             click(context, "cancelPreview");
             context.runOnClient(client -> require(!builder.previewVisible(), "Cancel Preview left the ghost active"));
@@ -225,7 +225,7 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 builder.setSchematic(null); builder.setPreviewVisible(false);
                 ModuleKeybinds.setKey(client, 3, InputConstants.getKey(originalBinding));
-                client.options.guiScale().set(originalScale); client.resizeDisplay();
+                client.options.guiScale().set(originalScale); client.resizeGui();
             });
             for (Path fixture : List.of(houseFile, cubeFile, invalidFile)) {
                 try { Files.deleteIfExists(fixture); }
@@ -282,31 +282,31 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
     }
 
     private static void enterCoordinate(ClientGameTestContext context, int axis, String value) {
-        click(context, "coordinate" + axis); type(context, value); key(context, GLFW.GLFW_KEY_ENTER, 0); settle(context);
+        click(context, "coordinate" + axis); type(context, value); key(context, InputConstants.KEY_RETURN, 0); settle(context);
     }
     private static void chooseFile(ClientGameTestContext context, Path path) {
         settle(context);
-        int index = context.computeOnClient(client -> ((List<?>) field(client.screen, "files")).indexOf(path));
+        int index = context.computeOnClient(client -> ((List<?>) field(client.gui.screen(), "files")).indexOf(path));
         require(index >= 0, "Fixture not listed by Refresh: " + path);
         context.runOnClient(client -> {
-            int maximum = Math.max(0, ((List<?>) field(client.screen, "files")).size() * 31 - 272);
-            try { Field field = AutoBuilderScreen.class.getDeclaredField("fileScroll"); field.setAccessible(true); field.set(client.screen, Math.min(maximum, index * 31)); }
+            int maximum = Math.max(0, ((List<?>) field(client.gui.screen(), "files")).size() * 31 - 272);
+            try { Field field = AutoBuilderScreen.class.getDeclaredField("fileScroll"); field.setAccessible(true); field.set(client.gui.screen(), Math.min(maximum, index * 31)); }
             catch (ReflectiveOperationException error) { throw new AssertionError(error); }
         });
         context.waitTick(); click(context, "file" + index); awaitLoad(context);
     }
     private static void awaitLoad(ClientGameTestContext context) {
-        context.waitFor(client -> !((Boolean) field(client.screen, "loading"))); settle(context);
+        context.waitFor(client -> !((Boolean) field(client.gui.screen(), "loading"))); settle(context);
     }
     private static void settle(ClientGameTestContext context) {
         context.waitTick();
-        context.waitFor(client -> client.screen instanceof AutoBuilderScreen && number(client.screen, "progress") == 1
-                && !((Boolean) field(client.screen, "refreshing")) && !((Boolean) field(client.screen, "modalClosing"))
-                && (!((Boolean) field(client.screen, "materialsOpen")) || number(client.screen, "modalProgress") == 1));
+        context.waitFor(client -> client.gui.screen() instanceof AutoBuilderScreen && number(client.gui.screen(), "progress") == 1
+                && !((Boolean) field(client.gui.screen(), "refreshing")) && !((Boolean) field(client.gui.screen(), "modalClosing"))
+                && (!((Boolean) field(client.gui.screen(), "materialsOpen")) || number(client.gui.screen(), "modalProgress") == 1));
     }
     private static void click(ClientGameTestContext context, String id) {
         context.runOnClient(client -> {
-            Screen screen = client.screen; Bounds bounds = find(screen, id);
+            Screen screen = client.gui.screen(); Bounds bounds = find(screen, id);
             require(bounds != null, "Missing rendered control " + id);
             MouseButtonEvent event = mouse(screen, bounds.x + bounds.w * (id.startsWith("module") ? .2 : .5), bounds.y + bounds.h * .5);
             require(screen.mouseClicked(event, false), "GUI did not consume " + id); screen.mouseReleased(event);
@@ -315,15 +315,15 @@ public final class AutoBuilderGuiGameTest implements FabricClientGameTest {
     }
     private static MouseButtonEvent mouse(Screen screen, double x, double y) {
         return new MouseButtonEvent(number(screen, "originX") + x * number(screen, "scale"),
-                number(screen, "originY") + y * number(screen, "scale"), new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+                number(screen, "originY") + y * number(screen, "scale"), new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
     }
     private static void type(ClientGameTestContext context, String value) {
-        context.runOnClient(client -> value.codePoints().forEach(cp -> client.screen.charTyped(new CharacterEvent(cp, 0)))); context.waitTick();
+        context.runOnClient(client -> value.codePoints().forEach(cp -> client.gui.screen().charTyped(new CharacterEvent(cp)))); context.waitTick();
     }
     private static void key(ClientGameTestContext context, int code, int modifiers) {
-        context.runOnClient(client -> client.screen.keyPressed(new KeyEvent(code, 0, modifiers))); context.waitTick();
+        context.runOnClient(client -> client.gui.screen().keyPressed(new KeyEvent(code, 0, modifiers))); context.waitTick();
     }
-    private static boolean visible(ClientGameTestContext context, String id) { return context.computeOnClient(client -> find(client.screen, id) != null); }
+    private static boolean visible(ClientGameTestContext context, String id) { return context.computeOnClient(client -> find(client.gui.screen(), id) != null); }
     private static Bounds find(Screen screen, String id) {
         for (Object hit : (List<?>) field(screen, "hits")) if (id.equals(field(hit, "id")))
             return new Bounds(number(hit, "x"), number(hit, "y"), number(hit, "w"), number(hit, "h"));

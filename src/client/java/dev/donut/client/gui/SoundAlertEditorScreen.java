@@ -2,13 +2,13 @@ package dev.donut.client.gui;
 
 import dev.donut.client.config.ClientConfig;
 import dev.donut.client.input.ModuleKeybinds;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Synthetic notification preview; never submits detector observations or plays a sound. */
 public final class SoundAlertEditorScreen extends Screen {
@@ -40,14 +40,14 @@ public final class SoundAlertEditorScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Done"),b->onClose())
                 .bounds(width/2+bw/2+4,height-31,bw,20).build());
     }
-    @Override public void render(GuiGraphics g,int mx,int my,float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta) {
         g.fill(0,0,width,height,0x30060A12);
         if(dragging) { g.fill(width/2,0,width/2+1,height,0x307A91B8);g.fill(0,height/2,width,height/2+1,0x307A91B8); }
         SoundAlertHud.preview(g,config,critical);
         var b=SoundAlertHud.layout(width,height,config);
         if(dragging||b.contains(mx,my)) UiPaint.outline(g,b.x(),b.y(),b.width(),b.height(),8,0x90D7EDFF);
-        g.drawCenteredString(font,"Preview only - drag / arrows adjust / choose an anchor",width/2,height-75,0xFFE0E7F1);
-        super.render(g,mx,my,delta);
+        g.centeredText(font,"Preview only - drag / arrows adjust / choose an anchor",width/2,height-75,0xFFE0E7F1);
+        super.extractRenderState(g,mx,my,delta);
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean doubled) {
         if(super.mouseClicked(e,doubled))return true;
@@ -64,13 +64,13 @@ public final class SoundAlertEditorScreen extends Screen {
         dragging=false;save.run();return true;
     }
     @Override public boolean keyPressed(KeyEvent e) {
-        int dx=e.key()==GLFW.GLFW_KEY_LEFT?-1:e.key()==GLFW.GLFW_KEY_RIGHT?1:0;
-        int dy=e.key()==GLFW.GLFW_KEY_UP?-1:e.key()==GLFW.GLFW_KEY_DOWN?1:0;
-        if(dx!=0||dy!=0){int step=(e.modifiers()&GLFW.GLFW_MOD_SHIFT)!=0?10:1;var b=SoundAlertHud.layout(width,height,config);
+        int dx=e.key()==InputConstants.KEY_LEFT?-1:e.key()==InputConstants.KEY_RIGHT?1:0;
+        int dy=e.key()==InputConstants.KEY_UP?-1:e.key()==InputConstants.KEY_DOWN?1:0;
+        if(dx!=0||dy!=0){int step=(e.modifiers()&InputConstants.MOD_SHIFT)!=0?10:1;var b=SoundAlertHud.layout(width,height,config);
             SoundAlertHud.moveTo(config,width,height,b.x()+dx*step,b.y()+dy*step);save.run();return true;}
         return super.keyPressed(e);
     }
-    @Override public void onClose(){save.run();minecraft.setScreen(parent);}
+    @Override public void onClose(){save.run();minecraft.gui.setScreen(parent);}
     @Override public void removed(){dragging=false;save.run();ModuleKeybinds.suppressUntilReleased(minecraft);}
     @Override public boolean isPauseScreen(){return false;}
 }

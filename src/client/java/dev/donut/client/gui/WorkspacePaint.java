@@ -5,7 +5,7 @@ package dev.donut.client.gui;
 
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
@@ -32,19 +32,19 @@ final class WorkspacePaint {
         fontScale = previous;
     }
 
-    static void text(GuiGraphics g, Font font, String value, int x, int y, int color) {
+    static void text(GuiGraphicsExtractor g, Font font, String value, int x, int y, int color) {
         draw(g, font, value, x, y, color, BODY, 16);
     }
 
-    static void strong(GuiGraphics g, Font font, String value, int x, int y, int color) {
+    static void strong(GuiGraphicsExtractor g, Font font, String value, int x, int y, int color) {
         draw(g, font, value, x, y, color, SEMIBOLD, 17);
     }
 
-    static void smallText(GuiGraphics g, Font font, String value, float x, float y, int color) {
+    static void smallText(GuiGraphicsExtractor g, Font font, String value, float x, float y, int color) {
         draw(g, font, value, x, y, color, SMALL, 13);
     }
 
-    static void title(GuiGraphics g, Font font, String value, float x, float y, int color) {
+    static void title(GuiGraphicsExtractor g, Font font, String value, float x, float y, int color) {
         draw(g, font, value, x, y, color, TITLE, 24);
     }
 
@@ -64,12 +64,12 @@ final class WorkspacePaint {
         return scaledWidth(font, value, TITLE);
     }
 
-    static void right(GuiGraphics g, Font font, String value, int right, int y, int color) {
+    static void right(GuiGraphicsExtractor g, Font font, String value, int right, int y, int color) {
         text(g, font, value, right - width(font, value), y, color);
     }
 
     /** Wrap body text in workspace coordinates and return its consumed line-box height. */
-    static int wrapped(GuiGraphics g, Font font, String value, int x, int y, int maxWidth, int color) {
+    static int wrapped(GuiGraphicsExtractor g, Font font, String value, int x, int y, int maxWidth, int color) {
         if (value.isEmpty() || maxWidth <= 0) return 0;
         int unscaledWidth = Math.max(1, (int) Math.floor(maxWidth / fontScale));
         List<FormattedCharSequence> lines = font.split(label(value, BODY), unscaledWidth);
@@ -81,7 +81,7 @@ final class WorkspacePaint {
                 g.pose().scale(fontScale, fontScale);
                 g.pose().translate(0, baselineOffset(16));
                 for (int i = 0; i < lines.size(); i++) {
-                    g.drawString(font, lines.get(i), 0, i * 16, faded, false);
+                    g.text(font, lines.get(i), 0, i * 16, faded, false);
                 }
             } finally {
                 g.pose().popMatrix();
@@ -90,7 +90,7 @@ final class WorkspacePaint {
         return (int) Math.ceil(lines.size() * 16 * fontScale);
     }
 
-    private static void draw(GuiGraphics g, Font font, String value, float x, float y,
+    private static void draw(GuiGraphicsExtractor g, Font font, String value, float x, float y,
                              int color, FontDescription face, int size) {
         int faded = UiPaint.withOpacity(color);
         // Minecraft interprets nearly transparent text as an unspecified opaque color.
@@ -100,7 +100,7 @@ final class WorkspacePaint {
             g.pose().translate(x, y);
             g.pose().scale(fontScale, fontScale);
             g.pose().translate(0, baselineOffset(size));
-            g.drawString(font, label(value, face), 0, 0, faded, false);
+            g.text(font, label(value, face), 0, 0, faded, false);
         } finally {
             g.pose().popMatrix();
         }

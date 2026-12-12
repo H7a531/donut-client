@@ -54,7 +54,7 @@ public final class CrystalAuraGameTest implements FabricClientGameTest {
         settings.enabled = true;
         context.runOnClient(client -> {
             config.crystalAura = settings;
-            client.setWindowActive(true);
+            ((dev.donut.client.gametest.mixin.WindowFocusAccessor) (Object) client.getWindow()).donut$focus(true);
             client.player.getInventory().setSelectedSlot(0);
         });
         try {
@@ -114,7 +114,7 @@ public final class CrystalAuraGameTest implements FabricClientGameTest {
             try {
                 var field = DonutScreen.class.getDeclaredField("config");
                 field.setAccessible(true);
-                return (ClientConfig) field.get(client.screen);
+                return (ClientConfig) field.get(client.gui.screen());
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError(error);
             }

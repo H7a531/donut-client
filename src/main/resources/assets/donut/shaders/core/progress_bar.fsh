@@ -1,14 +1,15 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 uniform sampler2D Sampler0;
 
-in vec4 vertexColor;
-in vec2 localPosition;
-flat in vec2 panelSize;
-flat in float animationTime;
-flat in int flags;
+layout(location = 0) in vec4 vertexColor;
+layout(location = 1) in vec2 localPosition;
+layout(location = 2) flat in vec2 panelSize;
+layout(location = 3) flat in float animationTime;
+layout(location = 4) flat in int flags;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const float TAU = 6.28318530718;
 

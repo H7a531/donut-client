@@ -23,7 +23,7 @@ public final class ChunkFinderGameTest implements FabricClientGameTest {
             settings.method = "Activity clues";
             fixtures(world.getServer());
             context.waitTicks(5);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             context.waitFor(client -> client.player.onGround() && Math.abs(client.player.getY() - 65) < .01);
             require(test.scanner.snapshot().isEmpty(), "Disabled Base Finder produced markers");
             context.runOnClient(client -> settings.enabled = true);
@@ -36,7 +36,7 @@ public final class ChunkFinderGameTest implements FabricClientGameTest {
             require(test.count(Category.ENDER_STORAGE) == 1, "Ender chest missing");
             require(test.count(Category.SPAWNERS) == 2, "Spawner/trial spawner count incorrect");
             context.runOnClient(client -> {
-                var report = test.scanner.activityReport(ChunkPos.asLong(0, 0));
+                var report = test.scanner.activityReport(ChunkPos.pack(0, 0));
                 require(report != null && report.score() == 6, "Bee evidence did not use Spectre's conservative points");
                 var formation = test.scanner.snapshot().stream().filter(m -> m.category() == Category.GEODES).findFirst().orElseThrow();
                 require(formation.bounds().minX == 15 && formation.bounds().maxX == 19,
@@ -107,16 +107,16 @@ public final class ChunkFinderGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill 66 64 5 77 64 5 minecraft:stone");
             world.getServer().runCommand("fill 66 65 5 77 65 5 minecraft:amethyst_cluster[facing=up]");
             context.runOnClient(client -> { settings.method = "Classic"; settings.simulationDistance = 2; settings.sensitivity = 6; });
-            context.waitFor(client -> test.scanner.visibleChunks().containsKey(ChunkPos.asLong(4, 0)));
+            context.waitFor(client -> test.scanner.visibleChunks().containsKey(ChunkPos.pack(4, 0)));
             context.runOnClient(client -> settings.sensitivity = 20);
-            context.waitFor(client -> !test.scanner.visibleChunks().containsKey(ChunkPos.asLong(4, 0)));
+            context.waitFor(client -> !test.scanner.visibleChunks().containsKey(ChunkPos.pack(4, 0)));
             context.runOnClient(client -> settings.sensitivity = 6);
-            context.waitFor(client -> test.scanner.visibleChunks().containsKey(ChunkPos.asLong(4, 0)));
+            context.waitFor(client -> test.scanner.visibleChunks().containsKey(ChunkPos.pack(4, 0)));
             world.getServer().runCommand("setblock 80 65 5 minecraft:budding_amethyst");
             world.getServer().runCommand("setblock 79 65 5 minecraft:small_amethyst_bud[facing=west]");
-            context.waitFor(client -> !test.scanner.visibleChunks().containsKey(ChunkPos.asLong(4, 0)));
+            context.waitFor(client -> !test.scanner.visibleChunks().containsKey(ChunkPos.pack(4, 0)));
             world.getServer().runCommand("setblock 80 65 5 minecraft:stone");
-            context.waitFor(client -> test.scanner.visibleChunks().containsKey(ChunkPos.asLong(4, 0)));
+            context.waitFor(client -> test.scanner.visibleChunks().containsKey(ChunkPos.pack(4, 0)));
             context.runOnClient(client -> { settings.method = "Activity clues"; settings.objectRange = 16; });
             context.waitTicks(8);
             context.runOnClient(client -> {
@@ -131,7 +131,7 @@ public final class ChunkFinderGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tp @a 600.5 65 600.5");
             context.waitTicks(100);
             context.waitFor(client -> test.scanner.snapshot().isEmpty());
-            context.runOnClient(client -> require(test.scanner.activityReport(ChunkPos.asLong(0, 0)) == null,
+            context.runOnClient(client -> require(test.scanner.activityReport(ChunkPos.pack(0, 0)) == null,
                     "Unloaded chunk retained its activity report"));
         } finally {
             context.runOnClient(client -> client.options.renderDistance().set(originalDistance));

@@ -8,7 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.*;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -144,7 +144,7 @@ public final class AutoBuilderController {
         if (FreecamController.enabled()) { reason="Disable Freecam before resuming AutoBuilder."; return false; }
         if (client.gameMode.isSpectator()) { reason="Spectator mode cannot place blocks."; return false; }
         if (client.player.isPassenger()) { reason="Leave the vehicle before starting AutoBuilder."; return false; }
-        if (client.screen != null) { reason="Close the open menu before resuming."; return false; }
+        if (client.gui.screen() != null) { reason="Close the open menu before resuming."; return false; }
         return true;
     }
     public void cancel() {
@@ -177,7 +177,7 @@ public final class AutoBuilderController {
         }
         if (client.level == null || client.player == null || client.gameMode == null || client.level != session) { disconnect(); return; }
         if (FreecamController.enabled()) { pauseWith("Freecam is active. Disable it, then Resume."); return; }
-        if (client.screen != null || client.isPaused()) { pauseWith("An open menu paused construction. Close it, then Resume."); return; }
+        if (client.gui.screen() != null || client.isPaused()) { pauseWith("An open menu paused construction. Close it, then Resume."); return; }
         if (!client.player.isAlive() || client.player.isRemoved()) { pauseWith("Player unavailable. Resume after respawning."); return; }
         if (client.player.isPassenger()) { pauseWith("Leave the vehicle, then Resume."); return; }
         if (client.player.isUsingItem()) { pauseWith("Finish using the held item, then Resume."); return; }
@@ -249,10 +249,10 @@ public final class AutoBuilderController {
         }
         boolean configuring=PlacementPlanner.needsConfiguration(current.state,actual);
         int slot=configuring ? client.player.getInventory().getSelectedSlot() : findSlot(client,requirement.item());
-        if (slot<0) { pauseWith("Missing " + requirement.item().getName().getString() + ". Add materials, then Resume."); return; }
+        if (slot<0) { pauseWith("Missing " + requirement.item().getDefaultInstance().getHoverName().getString() + ". Add materials, then Resume."); return; }
         if (slot>=9) {
             int selected=client.player.getInventory().getSelectedSlot();
-            client.gameMode.handleInventoryMouseClick(client.player.inventoryMenu.containerId,slot,selected,ClickType.SWAP,client.player);
+            client.gameMode.handleContainerInput(client.player.inventoryMenu.containerId,slot,selected,ContainerInput.SWAP,client.player);
             cooldown=2; reason="Moving material into the hotbar..."; return;
         }
         client.player.getInventory().setSelectedSlot(slot);
@@ -324,7 +324,7 @@ public final class AutoBuilderController {
         BlockPos secondary=secondaryPosition(current);
         if (secondary!=null) unconfirmed.put(secondary,sequence);
         pending=new Pending(current,before,plan.prediction(),tick,sequence);
-        if (result.consumesAction()) client.player.swing(InteractionHand.MAIN_HAND);
+        if (result.consumesAction()) client.player.swing(InteractionHand.MAIN_HAND, client.player.getItemInHand(InteractionHand.MAIN_HAND).getInteractAnimation(), false);
         reason="Waiting for the server at " + coordinates(current.pos);
     }
     private static void aim(Minecraft client,PlacementPlanner.Plan plan) {

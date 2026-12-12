@@ -55,7 +55,7 @@ public final class AnchorMacroGameTest implements FabricClientGameTest {
             try {
                 var field = DonutScreen.class.getDeclaredField("config");
                 field.setAccessible(true);
-                return (ClientConfig) field.get(client.screen);
+                return (ClientConfig) field.get(client.gui.screen());
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
@@ -142,7 +142,7 @@ public final class AnchorMacroGameTest implements FabricClientGameTest {
 
     private static void aimAndUse(ClientGameTestContext context, Vec3 point, BlockPos expected) {
         context.runOnClient(client -> {
-            client.setWindowActive(true);
+            ((dev.donut.client.gametest.mixin.WindowFocusAccessor) (Object) client.getWindow()).donut$focus(true);
             Vec3 delta = point.subtract(client.player.getEyePosition());
             client.player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
             client.player.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance())));

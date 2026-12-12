@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Presentation only: no world scans, audio callbacks, or rule evaluation during rendering. */
 public final class SoundAlertHud {
@@ -39,7 +39,7 @@ public final class SoundAlertHud {
         config.soundDetector.y = Math.clamp((y - 6) / Math.max(1, h - b.height - 12.0), 0, 1);
     }
 
-    public static void render(GuiGraphics g, ClientConfig config, List<SoundIncident> incidents) {
+    public static void render(GuiGraphicsExtractor g, ClientConfig config, List<SoundIncident> incidents) {
         if (incidents.isEmpty()) return;
         var mc = Minecraft.getInstance();
         var s = config.soundDetector;
@@ -66,7 +66,7 @@ public final class SoundAlertHud {
                 b.x() + 8, Math.min(mc.getWindow().getGuiScaledHeight() - 12, top + total + 2), 0xFFC5CCD9);
     }
 
-    public static void preview(GuiGraphics g, ClientConfig config, boolean critical) {
+    public static void preview(GuiGraphicsExtractor g, ClientConfig config, boolean critical) {
         var mc = Minecraft.getInstance();
         Bounds b = layout(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), config);
         long time=System.nanoTime()-400_000_000L;
@@ -123,7 +123,7 @@ public final class SoundAlertHud {
     }
     private static String clean(String text) { return text == null ? "" : text.replaceAll("[\\p{Cntrl}§]", ""); }
 
-    private static void draw(GuiGraphics g, Font font, ClientConfig config, int x, int y, int w, int h,
+    private static void draw(GuiGraphicsExtractor g, Font font, ClientConfig config, int x, int y, int w, int h,
                              String priority, List<String> content, boolean critical, String badge, long first,long expires) {
         SoundDetectorSettings s = config.soundDetector;
         float scale = w / (float)s.width;
@@ -161,7 +161,7 @@ public final class SoundAlertHud {
             }
         } finally { g.pose().popMatrix(); UiPaint.popOpacity(previous); }
     }
-    private static void scaledText(GuiGraphics g,Font font,String text,float x,float y,int color,float scale,boolean bold){
+    private static void scaledText(GuiGraphicsExtractor g,Font font,String text,float x,float y,int color,float scale,boolean bold){
         g.pose().pushMatrix();try{g.pose().translate(x,y);g.pose().scale(scale,scale);if(bold)UiPaint.strong(g,font,text,0,0,color);else UiPaint.text(g,font,text,0,0,color);}finally{g.pose().popMatrix();}
     }
 }

@@ -16,7 +16,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
+
 
 /** Exercises the profile editor and profile application through the main Donut workspace. */
 public final class ConfigProfilesGuiGameTest implements FabricClientGameTest {
@@ -42,7 +42,7 @@ public final class ConfigProfilesGuiGameTest implements FabricClientGameTest {
                     ModuleKeybinds.setKey(client, MODULE, InputConstants.getKey(originalKey));
                     client.options.guiScale().set(originalScale);
                     client.options.save();
-                    client.resizeDisplay();
+                    client.resizeGui();
                 });
                 Files.deleteIfExists(activeFile);
                 Files.deleteIfExists(profilesFile);
@@ -70,7 +70,7 @@ public final class ConfigProfilesGuiGameTest implements FabricClientGameTest {
         resize(context, 1280, 800, 1);
 
         try (var world = context.worldBuilder().create()) {
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             setCurrent(context, config, 3, 0x56DCCB, FIRST_KEY);
             openConfigs(context, config, activeStore, profiles);
             GuiTestInput.click(context, "configsNew");
@@ -89,7 +89,7 @@ public final class ConfigProfilesGuiGameTest implements FabricClientGameTest {
             setCurrent(context, config, 8, 0x9C82F7, SECOND_KEY);
             fillField(context, "configsName", "Workshop");
             fillField(context, "configsDescription", "Main world building profile with custom timing.");
-            context.runOnClient(client -> require(client.screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)),
+            context.runOnClient(client -> require(client.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0)),
                     "The description did not handle a line break"));
             GuiTestInput.type(context, "Purple HUD accent and a dedicated crystal shortcut.");
             GuiTestInput.click(context, "configsSaveDetails");
@@ -167,7 +167,7 @@ public final class ConfigProfilesGuiGameTest implements FabricClientGameTest {
             senderSettings.crystalAura.placeDelay = 12;
             var sent = sender.create("Workshop", "Shared from another installation", 0xAABBCC, senderSettings, Map.of());
             Path received = sender.exportProfile(sent.id());
-            context.runOnClient(client -> client.screen.onFilesDrop(List.of(received)));
+            context.runOnClient(client -> client.gui.screen().onFilesDrop(List.of(received)));
             GuiTestInput.settle(context);
             var imported = profiles.list().stream().filter(profile -> profile.description().equals(sent.description())).findFirst()
                     .orElseThrow(() -> new AssertionError("Dropping a shared file did not import its config"));
@@ -188,8 +188,8 @@ public final class ConfigProfilesGuiGameTest implements FabricClientGameTest {
 
     private static void fillField(ClientGameTestContext context, String id, String text) {
         GuiTestInput.click(context, id);
-        context.runOnClient(client -> require(client.screen.keyPressed(
-                new KeyEvent(GLFW.GLFW_KEY_A, 0, GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER)),
+        context.runOnClient(client -> require(client.gui.screen().keyPressed(
+                new KeyEvent(InputConstants.KEY_A, 0, InputConstants.MOD_CONTROL | InputConstants.MOD_SUPER)),
                 "The profile field did not handle select-all: " + id));
         GuiTestInput.type(context, text);
     }
@@ -198,7 +198,7 @@ public final class ConfigProfilesGuiGameTest implements FabricClientGameTest {
         context.getInput().resizeWindow(width, height);
         context.runOnClient(client -> {
             client.options.guiScale().set(scale);
-            client.resizeDisplay();
+            client.resizeGui();
         });
     }
 

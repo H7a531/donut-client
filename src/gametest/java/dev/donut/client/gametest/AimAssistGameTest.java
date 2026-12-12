@@ -20,7 +20,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import org.lwjgl.glfw.GLFW;
+
 
 import java.util.UUID;
 
@@ -42,7 +42,7 @@ public final class AimAssistGameTest implements FabricClientGameTest {
             settings.speed = 1;
             context.runOnClient(client -> {
                 config.aimAssist = settings;
-                client.setWindowActive(true);
+                ((dev.donut.client.gametest.mixin.WindowFocusAccessor) (Object) client.getWindow()).donut$focus(true);
                 addTarget(client, FOV_TARGET, "AimForward", 1.0, 6.4);
                 addTarget(client, NEAR_TARGET, "AimNearby", -0.45, 4.9);
             });
@@ -53,7 +53,7 @@ public final class AimAssistGameTest implements FabricClientGameTest {
                 context.runOnClient(client -> {
                     config.aimAssist = original;
                     client.options.keyUse.setDown(false);
-                    if (client.screen instanceof InventoryScreen) client.player.closeContainer();
+                    if (client.gui.screen() instanceof InventoryScreen) client.player.closeContainer();
                     client.level.removeEntity(FOV_TARGET, Entity.RemovalReason.DISCARDED);
                     client.level.removeEntity(NEAR_TARGET, Entity.RemovalReason.DISCARDED);
                 });
@@ -82,7 +82,7 @@ public final class AimAssistGameTest implements FabricClientGameTest {
         context.getInput().resizeWindow(1280, 800);
         context.runOnClient(client -> {
             client.options.guiScale().set(1);
-            client.resizeDisplay();
+            client.resizeGui();
         });
         try {
             GuiTestInput.openAnimated(context, () -> new DonutScreen(isolated, () -> {}));
@@ -101,7 +101,7 @@ public final class AimAssistGameTest implements FabricClientGameTest {
                     "Aim Assist mode and part controls did not update the settings");
             require(!GuiTestInput.visible(context, prefix + "swords"), "Everything left weapon filters visible");
             GuiTestInput.click(context, "keybind" + module);
-            context.getInput().pressKey(GLFW.GLFW_KEY_F8);
+            context.getInput().pressKey(InputConstants.KEY_F8);
             require(context.computeOnClient(client -> ModuleKeybinds.mapping(module).saveString().equals("key.keyboard.f8")),
                     "Aim Assist keybind did not update Minecraft Controls");
             GuiTestInput.click(context, "favorite" + module);
@@ -116,7 +116,7 @@ public final class AimAssistGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 ModuleKeybinds.setKey(client, module, InputConstants.getKey(originalBinding));
                 client.options.guiScale().set(originalScale);
-                client.resizeDisplay();
+                client.resizeGui();
             });
         }
     }
@@ -130,7 +130,7 @@ public final class AimAssistGameTest implements FabricClientGameTest {
             try {
                 var field = DonutScreen.class.getDeclaredField("config");
                 field.setAccessible(true);
-                return (ClientConfig) field.get(client.screen);
+                return (ClientConfig) field.get(client.gui.screen());
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError(error);
             }
@@ -204,7 +204,7 @@ public final class AimAssistGameTest implements FabricClientGameTest {
         requireStill(context, "Aim Assist steered while Use was held");
         context.runOnClient(client -> {
             client.options.keyUse.setDown(false);
-            client.setScreen(new InventoryScreen(client.player));
+            client.gui.setScreen(new InventoryScreen(client.player));
             centerView(client);
         });
         requireStill(context, "Aim Assist steered while the inventory was open");

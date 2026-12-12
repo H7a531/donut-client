@@ -212,12 +212,12 @@ public final class StaffDetectorController {
             alerts.addLast(event);
         }
         if (!settings.chatAlerts) alerts.clear();
-        if (settings.chatAlerts && mc.screen == null && !mc.options.hideGui && (lastChat < 0 || now - lastChat >= seconds(2))) {
+        if (settings.chatAlerts && mc.gui.screen() == null && !mc.gui.hud.isHidden() && (lastChat < 0 || now - lastChat >= seconds(2))) {
             while (!alerts.isEmpty()) {
                 var event = alerts.removeFirst();
                 if (!engine.alertRelevant(event)) continue;
                 String label = config.nameHider.enabled ? "Staff member" : event.name();
-                mc.gui.getChat().addMessage(Component.literal("[Staff Detector] " + label + ": " + event.detail()));
+                mc.player.sendSystemMessage(Component.literal("[Staff Detector] " + label + ": " + event.detail()));
                 lastChat = now; break;
             }
         }
@@ -229,7 +229,7 @@ public final class StaffDetectorController {
         if (pendingRequest != 0 && now > queryDeadline) {
             pendingRequest = 0; engine.clearCompletions(); queryStatus = "Completion request timed out; no inference made.";
         }
-        if (pendingRequest != 0 || now < nextQuery || now - started < seconds(8) || mc.screen != null) return;
+        if (pendingRequest != 0 || now < nextQuery || now - started < seconds(8) || mc.gui.screen() != null) return;
         nextQuery = now + seconds(settings.completionIntervalSeconds);
         if (engine.views().isEmpty()) { queryStatus = "Add staff and observe their UUIDs before checking completions."; return; }
         if (connection.getCommands().getRoot().getChild("msg") == null) {

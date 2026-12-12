@@ -106,7 +106,7 @@ public final class AutoBuilderDataGameTest implements FabricClientGameTest {
                         "Stacked candles must be counted as actual items");
                 require(row(materials, Items.OAK_DOOR).total() == 1 && row(materials, Items.SUNFLOWER).total() == 1,
                         "Door and plant secondary halves must not count twice");
-                require(row(materials, Items.RED_BED).total() == 1 && row(materials, Items.RED_BED).correct() == 1,
+                require(row(materials, Items.BED.red()).total() == 1 && row(materials, Items.BED.red()).correct() == 1,
                         "A completed two-block bed counts one item");
                 Schematic orphan = new Schematic("Upper door selection", List.of(new Schematic.Block(BlockPos.ZERO,
                         Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), null)),
@@ -236,7 +236,7 @@ public final class AutoBuilderDataGameTest implements FabricClientGameTest {
         add(blocks, 1, 0, 0, Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.DOUBLE));
         add(blocks, 2, 0, 0, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
         add(blocks, 2, 1, 0, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-        BlockState bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH);
+        BlockState bed = Blocks.BED.red().defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH);
         add(blocks, 4, 0, 0, bed.setValue(BedBlock.PART, BedPart.FOOT));
         add(blocks, 4, 0, 1, bed.setValue(BedBlock.PART, BedPart.HEAD));
         add(blocks, 6, 0, 0, Blocks.SUNFLOWER.defaultBlockState().setValue(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER));

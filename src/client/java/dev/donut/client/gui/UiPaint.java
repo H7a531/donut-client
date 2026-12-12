@@ -1,7 +1,7 @@
 package dev.donut.client.gui;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
@@ -34,20 +34,20 @@ final class UiPaint {
         return Component.literal(value).withStyle(style -> style.withFont(UI_FONT));
     }
 
-    static void text(GuiGraphics g, Font font, String text, int x, int y, int color) {
+    static void text(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color) {
         color = withOpacity(color);
         // Minecraft treats text alpha below four as an unspecified, opaque color.
         if ((color >>> 24) < 4) return;
-        g.drawString(font, label(text), x, y, color, false);
+        g.text(font, label(text), x, y, color, false);
     }
 
-    static void strong(GuiGraphics g, Font font, String text, int x, int y, int color) {
+    static void strong(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color) {
         color = withOpacity(color);
         if ((color >>> 24) < 4) return;
-        g.drawString(font, label(text).copy().withStyle(style -> style.withBold(true)), x, y, color, false);
+        g.text(font, label(text).copy().withStyle(style -> style.withBold(true)), x, y, color, false);
     }
 
-    static void smallText(GuiGraphics g, Font font, String text, float x, float y, int color) {
+    static void smallText(GuiGraphicsExtractor g, Font font, String text, float x, float y, int color) {
         g.pose().pushMatrix();
         try {
             g.pose().translate(x, y);
@@ -66,7 +66,7 @@ final class UiPaint {
         return font.width(label(text));
     }
 
-    static void right(GuiGraphics g, Font font, String text, int right, int y, int color) {
+    static void right(GuiGraphicsExtractor g, Font font, String text, int right, int y, int color) {
         text(g, font, text, right - width(font, text), y, color);
     }
 
@@ -81,47 +81,47 @@ final class UiPaint {
                 | (int) ((a & 255) * (1 - t) + (b & 255) * t);
     }
 
-    static void round(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {
+    static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int radius, int color) {
         round(g, (float) x, y, w, h, radius, color);
     }
 
-    static void round(GuiGraphics g, float x, float y, float w, float h, float radius, int color) {
+    static void round(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int color) {
         SmoothGeometry.rounded(g, x, y, w, h, radius, 0, withOpacity(color));
     }
 
-    static void outline(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {
+    static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int radius, int color) {
         outline(g, (float) x, y, w, h, radius, color);
     }
 
-    static void outline(GuiGraphics g, float x, float y, float w, float h, float radius, int color) {
+    static void outline(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int color) {
         SmoothGeometry.rounded(g, x, y, w, h, radius, 1, withOpacity(color));
     }
 
-    static void shadow(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {
+    static void shadow(GuiGraphicsExtractor g, int x, int y, int w, int h, int radius, int color) {
         SmoothGeometry.shadow(g, x, y, w, h, radius, withOpacity(color));
     }
 
-    static void line(GuiGraphics g, int x1, int y1, int x2, int y2, int color) {
+    static void line(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
         line(g, x1 + .5f, y1 + .5f, x2 + .5f, y2 + .5f, color);
     }
 
-    static void line(GuiGraphics g, float x1, float y1, float x2, float y2, int color) {
+    static void line(GuiGraphicsExtractor g, float x1, float y1, float x2, float y2, int color) {
         SmoothGeometry.line(g, x1, y1, x2, y2, 1.2f, withOpacity(color));
     }
 
-    static void search(GuiGraphics g, int x, int y, int color) {
+    static void search(GuiGraphicsExtractor g, int x, int y, int color) {
         outline(g, (float) x, y, 8, 8, 4, color);
         line(g, x + 7f, y + 7f, x + 10f, y + 10f, color);
     }
 
-    static void chest(GuiGraphics g, int x, int y, int color) {
+    static void chest(GuiGraphicsExtractor g, int x, int y, int color) {
         outline(g, x + 1, y + 3, 15, 12, 2, color);
         line(g, x + 2f, y + 8f, x + 7f, y + 8f, color);
         line(g, x + 10f, y + 8f, x + 15f, y + 8f, color);
         round(g, x + 7, y + 7, 3, 4, 1, color);
     }
 
-    static void spawner(GuiGraphics g, int x, int y, int color) {
+    static void spawner(GuiGraphicsExtractor g, int x, int y, int color) {
         outline(g, x + 1, y + 1, 15, 15, 2, color);
         line(g, x + 6f, y + 2f, x + 6f, y + 15f, color);
         line(g, x + 11f, y + 2f, x + 11f, y + 15f, color);
@@ -129,18 +129,18 @@ final class UiPaint {
         line(g, x + 2f, y + 11f, x + 15f, y + 11f, color);
     }
 
-    static void camera(GuiGraphics g, int x, int y, int color) {
+    static void camera(GuiGraphicsExtractor g, int x, int y, int color) {
         outline(g, x, y + 4, 17, 11, 2, color);
         outline(g, x + 5, y + 6, 7, 7, 3, color);
         round(g, x + 3, y + 2, 6, 3, 1, color);
         round(g, x + 13, y + 6, 2, 2, 1, color);
     }
 
-    static void star(GuiGraphics g, int x, int y, int color) {
+    static void star(GuiGraphicsExtractor g, int x, int y, int color) {
         star(g, x, y, 15, color);
     }
 
-    static void star(GuiGraphics g, float x, float y, float size, int color) {
+    static void star(GuiGraphicsExtractor g, float x, float y, float size, int color) {
         if (size <= 0) return;
         float[] path = new float[20];
         float center = size / 2;
@@ -153,14 +153,14 @@ final class UiPaint {
         SmoothGeometry.closedStroke(g, path, 1.15f * size / 15, withOpacity(color));
     }
 
-    static void caution(GuiGraphics g, int x, int y, int color) {
+    static void caution(GuiGraphicsExtractor g, int x, int y, int color) {
         float[] triangle = {x + 8.5f, y + 1.5f, x + 16.5f, y + 16f, x + .5f, y + 16f};
         SmoothGeometry.closedStroke(g, triangle, 1.15f, withOpacity(color));
         round(g, x + 7.75f, y + 6, 1.5f, 5, .75f, color);
         round(g, x + 7.75f, y + 12.5f, 1.5f, 1.5f, .75f, color);
     }
 
-    static void cube(GuiGraphics g, int x, int y, int size, int color, double outlineAlpha, double fillAlpha) {
+    static void cube(GuiGraphicsExtractor g, int x, int y, int size, int color, double outlineAlpha, double fillAlpha) {
         int dx = size / 3, dy = size / 4;
         round(g, x, y + dy, size, size, 1, alpha(color, fillAlpha));
         int c = alpha(color, outlineAlpha);

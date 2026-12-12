@@ -2,7 +2,7 @@ package dev.donut.client.gui;
 
 import dev.donut.client.config.BlockEspSettings;
 import dev.donut.client.config.ClientConfig;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -43,13 +43,13 @@ public final class BlockEspSeedScreen extends Screen {
             onClose();
         } catch (IllegalArgumentException failure) { error = failure.getMessage(); }
     }
-    @Override public void render(GuiGraphics graphics, int mx, int my, float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mx, int my, float delta) {
         graphics.fill(0, 0, width, height, 0xEE101722);
-        graphics.drawCenteredString(font, title, width / 2, height / 2 - 76, 0xFFF0F5FA);
-        graphics.drawCenteredString(font, "Vanilla Java 1.21.11 - original generated ore positions", width / 2, height / 2 - 54, 0xFFB5C7D8);
-        graphics.drawCenteredString(font, font.plainSubstrByWidth(error, width - 24), width / 2, height / 2 + 8, 0xFFFF8590);
-        super.render(graphics, mx, my, delta);
+        graphics.centeredText(font, title, width / 2, height / 2 - 76, 0xFFF0F5FA);
+        graphics.centeredText(font, "Vanilla Java 26.3 - original generated ore positions", width / 2, height / 2 - 54, 0xFFB5C7D8);
+        graphics.centeredText(font, font.plainSubstrByWidth(error, width - 24), width / 2, height / 2 + 8, 0xFFFF8590);
+        super.extractRenderState(graphics, mx, my, delta);
     }
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
     @Override public boolean isPauseScreen() { return false; }
 }

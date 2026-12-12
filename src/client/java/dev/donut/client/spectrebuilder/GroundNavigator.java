@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Adapted from Spectre 26.2 by 4ldenz for Donut / Minecraft 1.21.11.
+// Adapted from Spectre 26.2 by 4ldenz for Donut / Minecraft 26.3.
 package dev.donut.client.spectrebuilder;
 
 import java.util.*;

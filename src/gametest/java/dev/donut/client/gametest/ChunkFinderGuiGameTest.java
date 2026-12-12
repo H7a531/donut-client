@@ -16,7 +16,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptio
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+
 
 /** Real card input, category membership and scaled clipping for the fifth module. */
 public final class ChunkFinderGuiGameTest implements FabricClientGameTest {
@@ -31,7 +31,7 @@ public final class ChunkFinderGuiGameTest implements FabricClientGameTest {
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
         context.runOnClient(client -> {
             client.options.guiScale().set(1);
-            client.resizeDisplay();
+            client.resizeGui();
         });
         context.getInput().resizeWindow(1280, 800);
 
@@ -44,7 +44,7 @@ public final class ChunkFinderGuiGameTest implements FabricClientGameTest {
             require(GuiTestInput.visible(context, "module4"), "Base Finder is missing from Visual modules");
             require(!GuiTestInput.visible(context, "m4.simulationDistance"), "Base Finder must start collapsed");
             context.runOnClient(client -> {
-                require(moduleName((DonutScreen) client.screen).equals("Base Finder"),
+                require(moduleName((DonutScreen) client.gui.screen()).equals("Base Finder"),
                         "The rendered module card still displays its former Chunk Finder name");
                 require(ModuleKeybinds.mapping(4).getName().equals("key.donut.toggle_chunk_finder"),
                         "Renaming Base Finder changed its existing saved shortcut identifier");
@@ -127,21 +127,21 @@ public final class ChunkFinderGuiGameTest implements FabricClientGameTest {
 
             int beforeBinding = saves.get();
             GuiTestInput.click(context, "keybind4");
-            context.getInput().pressKey(GLFW.GLFW_KEY_F8);
-            assertBound(context, GLFW.GLFW_KEY_F8);
+            context.getInput().pressKey(InputConstants.KEY_F8);
+            assertBound(context, InputConstants.KEY_F8);
             require(config.chunkFinder.enabled && saves.get() == beforeBinding,
                     "Assigning a Base Finder shortcut changed the module settings");
             GuiTestInput.click(context, "keybind4");
-            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitForScreen(DonutScreen.class);
-            assertBound(context, GLFW.GLFW_KEY_F8);
+            assertBound(context, InputConstants.KEY_F8);
             GuiTestInput.click(context, "keybind4");
-            context.getInput().pressKey(GLFW.GLFW_KEY_DELETE);
+            context.getInput().pressKey(InputConstants.KEY_DELETE);
             context.runOnClient(client -> require(ModuleKeybinds.mapping(4).isUnbound(),
                     "Delete did not clear the Base Finder shortcut"));
             GuiTestInput.click(context, "keybind4");
-            context.getInput().pressKey(GLFW.GLFW_KEY_F8);
-            assertBound(context, GLFW.GLFW_KEY_F8);
+            context.getInput().pressKey(InputConstants.KEY_F8);
+            assertBound(context, InputConstants.KEY_F8);
             context.runOnClient(client -> {
                 try {
                     var mapping = ModuleKeybinds.mapping(4);
@@ -152,7 +152,7 @@ public final class ChunkFinderGuiGameTest implements FabricClientGameTest {
                     throw new AssertionError("Cannot read saved Base Finder shortcut", error);
                 }
                 client.options.guiScale().set(2);
-                client.resizeDisplay();
+                client.resizeGui();
             });
             GuiTestInput.settle(context);
             GuiTestInput.click(context, "m4.beeNest");
@@ -163,11 +163,11 @@ public final class ChunkFinderGuiGameTest implements FabricClientGameTest {
             testProductionShortcut(context);
         } finally {
             context.setScreen(() -> null);
-            context.getInput().releaseKey(GLFW.GLFW_KEY_F8);
+            context.getInput().releaseKey(InputConstants.KEY_F8);
             context.runOnClient(client -> {
                 ModuleKeybinds.setKey(client, 4, InputConstants.getKey(originalBinding));
                 client.options.guiScale().set(originalScale);
-                client.resizeDisplay();
+                client.resizeGui();
             });
         }
     }
@@ -177,24 +177,24 @@ public final class ChunkFinderGuiGameTest implements FabricClientGameTest {
         boolean originalEnabled = store.load().chunkFinder.enabled;
         try {
             context.waitTicks(2);
-            context.getInput().holdKey(GLFW.GLFW_KEY_F8);
+            context.getInput().holdKey(InputConstants.KEY_F8);
             context.waitTicks(6);
             require(store.load().chunkFinder.enabled != originalEnabled,
                     "The Base Finder shortcut did not toggle the production module");
-            context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_F8)));
+            context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_F8)));
             context.waitTicks(2);
             require(store.load().chunkFinder.enabled != originalEnabled,
                     "A repeated held key toggled Base Finder again");
-            context.getInput().releaseKey(GLFW.GLFW_KEY_F8);
+            context.getInput().releaseKey(InputConstants.KEY_F8);
             context.waitTicks(2);
             if (store.load().chunkFinder.enabled) screenshot(context, "basefinder-07-production-hud");
-            context.getInput().pressKey(GLFW.GLFW_KEY_F8);
+            context.getInput().pressKey(InputConstants.KEY_F8);
             require(store.load().chunkFinder.enabled == originalEnabled,
                     "A second Base Finder shortcut press did not toggle the module back");
         } finally {
-            context.getInput().releaseKey(GLFW.GLFW_KEY_F8);
+            context.getInput().releaseKey(InputConstants.KEY_F8);
             context.waitTicks(2);
-            if (store.load().chunkFinder.enabled != originalEnabled) context.getInput().pressKey(GLFW.GLFW_KEY_F8);
+            if (store.load().chunkFinder.enabled != originalEnabled) context.getInput().pressKey(InputConstants.KEY_F8);
             require(store.load().chunkFinder.enabled == originalEnabled,
                     "The Base Finder shortcut test did not restore its activation state");
         }
@@ -202,7 +202,7 @@ public final class ChunkFinderGuiGameTest implements FabricClientGameTest {
 
     private static void assertBound(ClientGameTestContext context, int key) {
         context.runOnClient(client -> require(ModuleKeybinds.mapping(4).saveString().equals(
-                        InputConstants.Type.KEYSYM.getOrCreate(key).getName()),
+                        InputConstants.Type.KEYBOARD.getOrCreate(key).getName()),
                 "Base Finder did not capture the selected keyboard shortcut"));
     }
 

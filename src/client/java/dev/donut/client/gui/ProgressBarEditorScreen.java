@@ -2,13 +2,13 @@ package dev.donut.client.gui;
 
 import dev.donut.client.config.ClientConfig;
 import dev.donut.client.input.ModuleKeybinds;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import static dev.donut.client.gui.UiPaint.*;
 
@@ -40,7 +40,7 @@ public final class ProgressBarEditorScreen extends Screen {
                 .bounds(width / 2 + 4, height - 32, buttonWidth, 20).build());
     }
 
-    @Override public void render(GuiGraphics g, int mx, int my, float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0x28060A12);
         if (dragging) {
             g.fill(width / 2, 0, width / 2 + 1, height, 0x307A91B8);
@@ -58,12 +58,12 @@ public final class ProgressBarEditorScreen extends Screen {
             String preview = "Progress Bar preview - enable the module to show it in game";
             smallText(g, font, preview, Math.max(6, (width - smallWidth(font, preview)) / 2f), height - 64, 0xFFA6B0C7);
         }
-        super.render(g, mx, my, delta);
+        super.extractRenderState(g, mx, my, delta);
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         if (super.mouseClicked(event, doubled)) return true;
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         var bounds = ProgressBarHud.layout(width, height, config);
         if (!bounds.contains(event.x(), event.y())) return false;
         dragging = true;
@@ -87,10 +87,10 @@ public final class ProgressBarEditorScreen extends Screen {
     }
 
     @Override public boolean keyPressed(KeyEvent event) {
-        int dx = event.key() == GLFW.GLFW_KEY_LEFT ? -1 : event.key() == GLFW.GLFW_KEY_RIGHT ? 1 : 0;
-        int dy = event.key() == GLFW.GLFW_KEY_UP ? -1 : event.key() == GLFW.GLFW_KEY_DOWN ? 1 : 0;
+        int dx = event.key() == InputConstants.KEY_LEFT ? -1 : event.key() == InputConstants.KEY_RIGHT ? 1 : 0;
+        int dy = event.key() == InputConstants.KEY_UP ? -1 : event.key() == InputConstants.KEY_DOWN ? 1 : 0;
         if (dx != 0 || dy != 0) {
-            int step = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0 ? 10 : 1;
+            int step = (event.modifiers() & InputConstants.MOD_SHIFT) != 0 ? 10 : 1;
             var bounds = ProgressBarHud.layout(width, height, config);
             ProgressBarHud.moveTo(config, width, height, bounds.x() + dx * step, bounds.y() + dy * step);
             dirty = true;
@@ -106,7 +106,7 @@ public final class ProgressBarEditorScreen extends Screen {
 
     @Override public void onClose() {
         flush();
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override public void removed() {

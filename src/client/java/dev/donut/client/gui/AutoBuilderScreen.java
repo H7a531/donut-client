@@ -10,7 +10,7 @@ import dev.donut.client.spectrebuilder.BuildJobStore;
 import dev.donut.client.config.ClientConfig;
 import dev.donut.client.input.ModuleKeybinds;
 import net.minecraft.util.Util;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -19,7 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -91,7 +91,7 @@ public final class AutoBuilderScreen extends Screen {
         hits.clear();
     }
 
-    @Override public void render(GuiGraphics g, int mx, int my, float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
         long now = System.nanoTime();
         seconds = lastFrame == 0 ? 1.0 / 60 : Math.min(.1, (now - lastFrame) / 1_000_000_000.0);
         lastFrame = now;
@@ -133,11 +133,11 @@ public final class AutoBuilderScreen extends Screen {
         } finally { g.pose().popMatrix(); popOpacity(previous); }
     }
 
-    private void drawLibrary(GuiGraphics g) {
+    private void drawLibrary(GuiGraphicsExtractor g) {
         round(g, 14, 62, 218, 382, 8, blend(PANEL, config.accentColor, .07));
         text(g, font, "schematics/donut/", 25, 76, MUTED);
         button(g, "folder", "Open Folder", 24, 96, 116, true, false, () -> {
-            try { Files.createDirectories(folder); Util.getPlatform().openPath(folder); }
+            try { Files.createDirectories(folder); com.mojang.blaze3d.Blaze3D.openPath(folder); }
             catch (Exception e) { message = "Cannot open folder: " + errorMessage(e); }
         });
         button(g, "refresh", refreshing ? "..." : "Refresh", 148, 96, 73, !refreshing, false, ()->{refreshFiles();refreshPlans();});
@@ -163,7 +163,7 @@ public final class AutoBuilderScreen extends Screen {
         scrollbar(g, 226, 151, 271, entries.size() * 31, fileScroll);
     }
 
-    private void drawPreview(GuiGraphics g) {
+    private void drawPreview(GuiGraphicsExtractor g) {
         Schematic schematic = builder.schematic();
         String title = loading ? "Loading and validating..." : schematic == null ? "Choose a schematic" : schematic.name();
         strong(g, font, ellipsize(title, 380), 250, 67, TEXT);
@@ -194,7 +194,7 @@ public final class AutoBuilderScreen extends Screen {
         }
     }
 
-    private void drawPositioning(GuiGraphics g) {
+    private void drawPositioning(GuiGraphicsExtractor g) {
         boolean available = builder.schematic() != null && !loading;
         text(g, font, "WORLD POSITION", 251, 322, DIM);
         button(g,"place","Place in world",668,305,149,available && minecraft.level!=null,false,
@@ -227,7 +227,7 @@ public final class AutoBuilderScreen extends Screen {
         });
         button(g, "preview", "Show in world", 600, 376, 113, available && minecraft.level != null, false, () -> {
             if (!commitCoordinates()) return;
-            builder.setPreviewVisible(true); minecraft.setScreen(null);
+            builder.setPreviewVisible(true); minecraft.gui.setScreen(null);
         });
         button(g, "cancelPreview", "Cancel Preview", 721, 376, 96, builder.previewVisible(), false, () -> builder.setPreviewVisible(false));
         text(g, font, "Ghost opacity", 253, 415, DIM);
@@ -241,7 +241,7 @@ public final class AutoBuilderScreen extends Screen {
         button(g, "restorePlan", "Restore", 748, 406, 69, !loading && !planBusy, false, this::restorePlan);
     }
 
-    private void drawActions(GuiGraphics g) {
+    private void drawActions(GuiGraphicsExtractor g) {
         round(g, 16, 450, W - 32, 1, 0, BORDER);
         boolean available = builder.schematic() != null && !loading;
         String status = builder.status().name().toLowerCase(Locale.ROOT);
@@ -259,7 +259,7 @@ public final class AutoBuilderScreen extends Screen {
             if (!commitCoordinates()) return;
             if (builder.isRunning()) builder.pause();
             else {
-                minecraft.setScreen(null);
+                minecraft.gui.setScreen(null);
                 if (builder.status() == AutoBuilderController.Status.PAUSED) builder.resume();
                 else if (config.autoBuilder.spectreCreative) builder.startSpectre(); else builder.start();
             }
@@ -271,7 +271,7 @@ public final class AutoBuilderScreen extends Screen {
         text(g, font, config.autoBuilder.spectreCreative ? "Spectre: Creative single-player / bring materials first" : "Survival + multiplayer / server-confirmed placement", 251, 493, DIM);
     }
 
-    private void drawMaterials(GuiGraphics g) {
+    private void drawMaterials(GuiGraphicsExtractor g) {
         int x = 29, y = 43, w = 782, h = 418;
         round(g, x - 1, y - 1, w + 2, h + 2, 11, BORDER);
         round(g, x, y, w, h, 10, PANEL);
@@ -304,7 +304,7 @@ public final class AutoBuilderScreen extends Screen {
                 if (ry + 27 < y + 140 || ry >= y + 332) continue;
                 MaterialTracker.Row row = rows.get(i);
                 if (i % 2 == 0) round(g, x + 18, ry, w - 36, 27, 3, CARD);
-                g.renderItem(row.item().getDefaultInstance(), x + 23, ry + 5);
+                g.item(row.item().getDefaultInstance(), x + 23, ry + 5);
                 text(g, font, ellipsize(row.name(), 233), x + 48, ry + 10, TEXT);
                 int[] values = {row.total(), row.correct(), row.remaining(), row.hotbar(), row.inventory(), row.missing(), row.unknown()};
                 for (int col = 0; col < values.length; col++) right(g, font, number(values[col]), cols[col] + 40, ry + 10,
@@ -320,7 +320,7 @@ public final class AutoBuilderScreen extends Screen {
         text(g, font, ellipsize(builder.reason(), 738), x + 20, y + 391, MUTED);
     }
 
-    private void drawDetails(GuiGraphics g) {
+    private void drawDetails(GuiGraphicsExtractor g) {
         round(g, 135, 114, 570, 280, 10, PANEL);
         outline(g, 135, 114, 570, 280, 10, BORDER);
         strong(g, font, "AutoBuilder notice", 154, 134, TEXT);
@@ -505,7 +505,7 @@ public final class AutoBuilderScreen extends Screen {
     }
     private void closeModal() { modalClosing = true; searchFocused = false; keyboardFocus = -1; }
 
-    private void button(GuiGraphics g, String id, String label, int x, int y, int w, boolean enabled, boolean primary, Runnable action) {
+    private void button(GuiGraphicsExtractor g, String id, String label, int x, int y, int w, boolean enabled, boolean primary, Runnable action) {
         double hover = hoverAnimations.getOrDefault(id, 0.0);
         hover += ((enabled && inside(x, y, w, 24) ? 1 : 0) - hover) * (1 - Math.exp(-seconds * 18));
         hoverAnimations.put(id, hover);
@@ -519,7 +519,7 @@ public final class AutoBuilderScreen extends Screen {
         if (!closing && !modalClosing && h > 0) hits.add(new Hit(id, x, y, w, h, action));
     }
     private boolean inside(int x, int y, int w, int h) { return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h; }
-    private void scrollbar(GuiGraphics g, int x, int y, int h, int content, int scroll) {
+    private void scrollbar(GuiGraphicsExtractor g, int x, int y, int h, int content, int scroll) {
         if (content <= h) return;
         int thumb = Math.max(18, h * h / content);
         round(g, x, y, 3, h, 1, CARD);
@@ -553,7 +553,7 @@ public final class AutoBuilderScreen extends Screen {
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         if (closing || modalClosing) return true;
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         double x = (event.x() - originX) / scale, y = (event.y() - originY) / scale;
         Hit target = null;
         for (int i = hits.size() - 1; i >= 0; i--) if (hits.get(i).contains(x, y)) { target = hits.get(i); break; }
@@ -579,29 +579,29 @@ public final class AutoBuilderScreen extends Screen {
     }
     @Override public boolean keyPressed(KeyEvent event) {
         if (closing || modalClosing) return true;
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             if (coordinateFocus >= 0) { coordinateFocus = -1; syncCoordinates(); }
             else if (materialsOpen || !details.isEmpty()) closeModal(); else onClose();
             return true;
         }
         if (coordinateFocus >= 0 || searchFocused) {
             String value = coordinateFocus >= 0 ? coordinates[coordinateFocus] : searchQuery;
-            if (event.hasControlDown() && event.key() == GLFW.GLFW_KEY_A) { replaceText = true; return true; }
-            if (event.hasControlDown() && event.key() == GLFW.GLFW_KEY_V) {
+            if (event.hasControlDown() && event.key() == InputConstants.KEY_A) { replaceText = true; return true; }
+            if (event.hasControlDown() && event.key() == InputConstants.KEY_V) {
                 String pasted = minecraft.keyboardHandler.getClipboard().replaceAll("[\\p{Cntrl}]", "");
                 if (coordinateFocus >= 0) pasted = pasted.replaceAll("[^0-9-]", "");
                 value = (replaceText ? "" : value) + pasted;
                 setInput(value.substring(0, Math.min(coordinateFocus >= 0 ? 11 : 64, value.length()))); replaceText = false; return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_BACKSPACE) { setInput(replaceText ? "" : removeLast(value)); replaceText = false; return true; }
-            if (event.key() == GLFW.GLFW_KEY_ENTER) { if (coordinateFocus >= 0) commitCoordinates(); else searchFocused = false; return true; }
+            if (event.key() == InputConstants.KEY_BACKSPACE) { setInput(replaceText ? "" : removeLast(value)); replaceText = false; return true; }
+            if (event.key() == InputConstants.KEY_RETURN) { if (coordinateFocus >= 0) commitCoordinates(); else searchFocused = false; return true; }
         }
-        if (event.key() == GLFW.GLFW_KEY_TAB && !hits.isEmpty()) {
+        if (event.key() == InputConstants.KEY_TAB && !hits.isEmpty()) {
             if (coordinateFocus >= 0) commitCoordinates();
             keyboardFocus = Math.floorMod(keyboardFocus + (event.hasShiftDown() ? -1 : 1), hits.size());
             searchFocused = false; return true;
         }
-        if ((event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_SPACE) && keyboardFocus >= 0 && keyboardFocus < hits.size()) {
+        if ((event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_SPACE) && keyboardFocus >= 0 && keyboardFocus < hits.size()) {
             hits.get(keyboardFocus).action.run(); return true;
         }
         return false;
@@ -627,7 +627,7 @@ public final class AutoBuilderScreen extends Screen {
         return false;
     }
     @Override public void tick() {
-        if (closing && progress == 0 && minecraft.screen == this) minecraft.setScreen(parent);
+        if (closing && progress == 0 && minecraft.gui.screen() == this) minecraft.gui.setScreen(parent);
         if (modalClosing && modalProgress == 0) {
             materialsOpen = false; details = ""; modalClosing = false; materialScroll = 0;
         }

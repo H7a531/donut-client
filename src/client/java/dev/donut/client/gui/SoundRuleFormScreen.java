@@ -7,7 +7,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -50,7 +50,7 @@ public final class SoundRuleFormScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Done"),b->onClose()).bounds(width-104,height-30,90,20).build());
     }
     private void changed(){if(entry instanceof SoundDetectorSettings.Rule r)r.sanitize();if(entry instanceof SoundDetectorSettings.Zone z)z.sanitize();save.run();status="Saved. All populated filters must match.";}
-    @Override public void render(GuiGraphics g,int mx,int my,float delta){g.fill(0,0,width,height,0xF0101722);g.drawCenteredString(font,entry instanceof SoundDetectorSettings.Zone?"Expected area":"Custom sound rule",width/2,14,0xFFF1F5FB);for(RowLabel l:labels)g.drawString(font,font.plainSubstrByWidth(l.text,width/2-30),18,l.y,0xFFCCD8E6,false);g.drawString(font,font.plainSubstrByWidth(status,width-28),14,height-46,0xFFB3C8DB,false);super.render(g,mx,my,delta);}
-    @Override public void onClose(){changed();minecraft.setScreen(parent);}
+    @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){g.fill(0,0,width,height,0xF0101722);g.centeredText(font,entry instanceof SoundDetectorSettings.Zone?"Expected area":"Custom sound rule",width/2,14,0xFFF1F5FB);for(RowLabel l:labels)g.text(font,font.plainSubstrByWidth(l.text,width/2-30),18,l.y,0xFFCCD8E6,false);g.text(font,font.plainSubstrByWidth(status,width-28),14,height-46,0xFFB3C8DB,false);super.extractRenderState(g,mx,my,delta);}
+    @Override public void onClose(){changed();minecraft.gui.setScreen(parent);}
     @Override public boolean isPauseScreen(){return false;}
 }

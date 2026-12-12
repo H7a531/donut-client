@@ -17,7 +17,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Real native controls for Sponge imports, engine choice, packing, plan save/restore and placement mode. */
 public final class SpectreBuilderGuiGameTest implements FabricClientGameTest {
@@ -29,43 +29,43 @@ public final class SpectreBuilderGuiGameTest implements FabricClientGameTest {
         context.getInput().resizeWindow(1280,800);
         try {
             Files.createDirectories(folder);NbtIo.writeCompressed(fixture(),file);
-            context.runOnClient(mc->{builder.setSchematic(null);mc.options.guiScale().set(1);mc.resizeDisplay();});
+            context.runOnClient(mc->{builder.setSchematic(null);mc.options.guiScale().set(1);mc.resizeGui();});
             try(var world=context.worldBuilder().create()) {
                 var server=world.getServer();server.runCommand("gamemode creative @a");server.runCommand("fill -8 64 -8 24 64 24 minecraft:smooth_stone");server.runCommand("tp @a 1.5 65 7.5 180 30");
-                context.waitTicks(8);world.getClientWorld().waitForChunksRender();
+                context.waitTicks(8);world.getConnection().waitForChunksRender();
                 context.setScreen(()->new AutoBuilderScreen(null,config,()->{}));settle(context);
-                int index=context.computeOnClient(mc->((List<?>)field(mc.screen,"files")).indexOf(file));require(index>=0,"Sponge file missing from native library");
-                click(context,"file"+index);context.waitFor(mc->!(Boolean)field(mc.screen,"loading"));settle(context);
+                int index=context.computeOnClient(mc->((List<?>)field(mc.gui.screen(),"files")).indexOf(file));require(index>=0,"Sponge file missing from native library");
+                click(context,"file"+index);context.waitFor(mc->!(Boolean)field(mc.gui.screen(),"loading"));settle(context);
                 context.runOnClient(mc->{require(builder.schematic()!=null&&builder.schematic().blocks().size()==2,"Sponge import failed through native UI");require(builder.schematic().blocks().get(1).state().toString().contains("facing=east"),"Sponge block properties lost");});
                 click(context,"executor");require(!config.autoBuilder.spectreCreative,"Existing executor cannot be selected");click(context,"executor");require(config.autoBuilder.spectreCreative,"Spectre executor cannot be selected");
                 var transform=new PlacementTransform(new BlockPos(9,65,9),3,true);
-                context.runOnClient(mc->{builder.setTransform(transform);invoke(mc.screen,"syncCoordinates");});context.waitTick();
-                click(context,"savePlan");context.waitFor(mc->!(Boolean)field(mc.screen,"planBusy"));
-                context.runOnClient(mc->require(((String)field(mc.screen,"message")).startsWith("Plan saved"),"Plan not saved: "+field(mc.screen,"message")));
-                context.runOnClient(mc->{builder.setTransform(new PlacementTransform(BlockPos.ZERO,0,false));invoke(mc.screen,"syncCoordinates");});context.waitTick();
-                click(context,"restorePlan");context.waitFor(mc->!(Boolean)field(mc.screen,"planBusy"));
+                context.runOnClient(mc->{builder.setTransform(transform);invoke(mc.gui.screen(),"syncCoordinates");});context.waitTick();
+                click(context,"savePlan");context.waitFor(mc->!(Boolean)field(mc.gui.screen(),"planBusy"));
+                context.runOnClient(mc->require(((String)field(mc.gui.screen(),"message")).startsWith("Plan saved"),"Plan not saved: "+field(mc.gui.screen(),"message")));
+                context.runOnClient(mc->{builder.setTransform(new PlacementTransform(BlockPos.ZERO,0,false));invoke(mc.gui.screen(),"syncCoordinates");});context.waitTick();
+                click(context,"restorePlan");context.waitFor(mc->!(Boolean)field(mc.gui.screen(),"planBusy"));
                 context.runOnClient(mc->{require(builder.transform().equals(transform),"Saved position, rotation or mirror not restored");require(!builder.isRunning(),"Restoring a plan started construction");});
-                click(context,"libraryMode");context.waitFor(mc->!((List<?>)field(mc.screen,"plans")).isEmpty());context.waitTick();
-                click(context,"plan0");context.waitFor(mc->!(Boolean)field(mc.screen,"planBusy"));
+                click(context,"libraryMode");context.waitFor(mc->!((List<?>)field(mc.gui.screen(),"plans")).isEmpty());context.waitTick();
+                click(context,"plan0");context.waitFor(mc->!(Boolean)field(mc.gui.screen(),"planBusy"));
                 context.runOnClient(mc->require(builder.transform().equals(transform)&&!builder.isRunning(),"Selecting a saved plan failed or started building"));
                 click(context,"libraryMode");
                 click(context,"materials");settle(context);click(context,"packing");context.waitTicks(15);
-                context.runOnClient(mc->require(((String)field(mc.screen,"details")).contains("SHULKER PACKING"),"Native packing report is empty"));
+                context.runOnClient(mc->require(((String)field(mc.gui.screen(),"details")).contains("SHULKER PACKING"),"Native packing report is empty"));
                 context.takeScreenshot(TestScreenshotOptions.of("spectre-builder-02-packing").withSize(1280,800));
                 click(context,"doneDetails");context.waitTicks(15);settle(context);
                 click(context,"place");context.waitForScreen(null);context.waitTicks(3);require(BuilderPlacement.placing(),"Place in world did not start placement controls");
                 var before=context.computeOnClient(mc->builder.transform());
-                context.getInput().pressKey(GLFW.GLFW_KEY_R);context.waitTicks(3);
+                context.getInput().pressKey(InputConstants.KEY_R);context.waitTicks(3);
                 require(context.computeOnClient(mc->Math.floorMod(builder.transform().quarterTurns()-before.quarterTurns(),4))==1,"R did not rotate the positioned hologram");
-                context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);context.waitTicks(3);require(!BuilderPlacement.placing(),"Enter did not anchor the hologram");
+                context.getInput().pressKey(InputConstants.KEY_RETURN);context.waitTicks(3);require(!BuilderPlacement.placing(),"Enter did not anchor the hologram");
                 require(!builder.isRunning(),"Positioning the hologram started building");
                 context.setScreen(()->new AutoBuilderScreen(null,config,()->{}));settle(context);
-                Files.writeString(file,"changed source");click(context,"restorePlan");context.waitFor(mc->!(Boolean)field(mc.screen,"planBusy"));
-                context.runOnClient(mc->require(((String)field(mc.screen,"message")).contains("changed"),"Changed schematic was accepted when restoring a plan"));
+                Files.writeString(file,"changed source");click(context,"restorePlan");context.waitFor(mc->!(Boolean)field(mc.gui.screen(),"planBusy"));
+                context.runOnClient(mc->require(((String)field(mc.gui.screen(),"message")).contains("changed"),"Changed schematic was accepted when restoring a plan"));
             }
         } catch(Exception e){throw new AssertionError(e);}
         finally {
-            context.setScreen(()->null);context.runOnClient(mc->{BuilderPlacement.stop();builder.disconnect();builder.setSchematic(null);mc.options.guiScale().set(scale);mc.resizeDisplay();});
+            context.setScreen(()->null);context.runOnClient(mc->{BuilderPlacement.stop();builder.disconnect();builder.setSchematic(null);mc.options.guiScale().set(scale);mc.resizeGui();});
             try{Files.deleteIfExists(file);}catch(Exception e){throw new AssertionError(e);}
         }
     }
@@ -75,10 +75,10 @@ public final class SpectreBuilderGuiGameTest implements FabricClientGameTest {
         var blocks=new CompoundTag();var palette=new CompoundTag();palette.putInt("minecraft:stone",0);palette.putInt("minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]",1);
         blocks.put("Palette",palette);blocks.putByteArray("Data",new byte[]{0,1});root.put("Blocks",blocks);return root;
     }
-    private static void settle(ClientGameTestContext context){context.waitTick();context.waitFor(mc->mc.screen instanceof AutoBuilderScreen && number(mc.screen,"progress")==1 && !(Boolean)field(mc.screen,"refreshing") && !(Boolean)field(mc.screen,"modalClosing") && (!(Boolean)field(mc.screen,"materialsOpen")||number(mc.screen,"modalProgress")==1));}
+    private static void settle(ClientGameTestContext context){context.waitTick();context.waitFor(mc->mc.gui.screen() instanceof AutoBuilderScreen && number(mc.gui.screen(),"progress")==1 && !(Boolean)field(mc.gui.screen(),"refreshing") && !(Boolean)field(mc.gui.screen(),"modalClosing") && (!(Boolean)field(mc.gui.screen(),"materialsOpen")||number(mc.gui.screen(),"modalProgress")==1));}
     private static void click(ClientGameTestContext context,String id){
         context.runOnClient(mc->{
-            Screen screen=mc.screen;Object target=((List<?>)field(screen,"hits")).stream().filter(hit->id.equals(field(hit,"id"))).findFirst().orElseThrow(()->new AssertionError("Missing control "+id));
+            Screen screen=mc.gui.screen();Object target=((List<?>)field(screen,"hits")).stream().filter(hit->id.equals(field(hit,"id"))).findFirst().orElseThrow(()->new AssertionError("Missing control "+id));
             double x=number(target,"x")+number(target,"w")/2,y=number(target,"y")+number(target,"h")/2;
             var event=new MouseButtonEvent(number(screen,"originX")+x*number(screen,"scale"),number(screen,"originY")+y*number(screen,"scale"),new MouseButtonInfo(0,0));
             require(screen.mouseClicked(event,false),"Click not consumed: "+id);screen.mouseReleased(event);

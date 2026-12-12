@@ -47,11 +47,7 @@ abstract class SoundDetectorLocalMixin {
         if (Boolean.TRUE.equals(ci.getReturnValue())) LocalActionTracker.record(pos, "building");
     }
     @Inject(method = "interact", at = @At("RETURN"))
-    private void donut$soundInteract(Player player, Entity target, InteractionHand hand, CallbackInfoReturnable<InteractionResult> ci) {
-        if (SoundCapture.active() && ci.getReturnValue().consumesAction()) LocalActionTracker.record(target.position(), "farming");
-    }
-    @Inject(method = "interactAt", at = @At("RETURN"))
-    private void donut$soundInteractAt(Player player, Entity target, EntityHitResult hit, InteractionHand hand, CallbackInfoReturnable<InteractionResult> ci) {
+    private void donut$soundInteract(Player player, Entity target, EntityHitResult hit, InteractionHand hand, CallbackInfoReturnable<InteractionResult> ci) {
         if (SoundCapture.active() && ci.getReturnValue().consumesAction()) LocalActionTracker.record(target.position(), "farming");
     }
 }

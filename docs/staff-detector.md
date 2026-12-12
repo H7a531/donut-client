@@ -1,6 +1,6 @@
 # Staff Detector
 
-Staff Detector is a Visual module for Minecraft Java 1.21.11. It starts disabled, supports Favorites and the active-module list, and has an unbound **Toggle Staff Detector** shortcut in Minecraft Controls and the module inspector.
+Staff Detector is a Visual module for Minecraft Java 26.3. It starts disabled, supports Favorites and the active-module list, and has an unbound **Toggle Staff Detector** shortcut in Minecraft Controls and the module inspector.
 
 ## Setup
 
@@ -53,7 +53,7 @@ Sounds and particles are not used to identify staff in this version. The existin
 
 Unit tests cover identity requirements, reported mode versus proximity, listed versus retained player info, range and visibility, repeated exact-name discrepancies, missing replies/expiry, ambiguous removals, reappearance, cooldowns and storage bounds. Regressions cover recent reports surviving removal, orphan mode packets, tab hiding, alert eligibility and expiry. Native game tests use synthetic staff profiles, entity packets and completion replies sent through a disposable integrated-server connection to exercise production mixins, including a same-bundle spectator/removal transition with actual chat delivery. Historical profiles resolve identity without reviving stale spectator state. GUI checks cover native entry validation/removal, persistence, settings, shortcuts and GUI scales 1 and 2.
 
-Run the focused suite with JDK 21:
+Run the focused suite with JDK 25:
 
 ```powershell
 .\gradlew.bat build runClientGameTest -PstaffDetectorTestsOnly=true --offline --no-daemon

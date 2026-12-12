@@ -34,7 +34,7 @@ public final class BlockEspGameTest implements FabricClientGameTest {
         context.getInput().resizeWindow(1280, 800);
         int originalScale = context.computeOnClient(mc -> mc.options.guiScale().get());
         var renderer = context.computeOnClient(mc -> {
-            mc.options.guiScale().set(1); mc.resizeDisplay();
+            mc.options.guiScale().set(1); mc.resizeGui();
             var result = new HighlightRenderer(config, null, null, null, scanner); result.register();
             ClientTickEvents.END_CLIENT_TICK.register(client -> { if (active.get()) scanner.tick(client); });
             HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("donut-gametest", "blockesp"),
@@ -99,7 +99,7 @@ public final class BlockEspGameTest implements FabricClientGameTest {
             server.runCommand("effect give @a minecraft:night_vision infinite 0 true");
             context.runOnClient(mc -> config.blockEsp.tracers = true);
             context.waitTicks(15);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             context.takeScreenshot(TestScreenshotOptions.of("blockesp-01-predictions").withSize(1280, 800));
 
             // A new seed invalidates results immediately; disabling must suppress a still-running old job.
@@ -112,7 +112,7 @@ public final class BlockEspGameTest implements FabricClientGameTest {
             context.runOnClient(mc -> config.blockEsp.enabled = false);
         } finally {
             active.set(false);
-            context.runOnClient(mc -> { scanner.close(); renderer.close(); mc.options.guiScale().set(originalScale); mc.resizeDisplay(); });
+            context.runOnClient(mc -> { scanner.close(); renderer.close(); mc.options.guiScale().set(originalScale); mc.resizeGui(); });
         }
         require(scanner.snapshot().isEmpty(), "Disconnect retained prediction markers");
     }

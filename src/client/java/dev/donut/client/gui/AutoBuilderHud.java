@@ -3,13 +3,13 @@ package dev.donut.client.gui;
 import dev.donut.client.autobuild.AutoBuilderController;
 import dev.donut.client.config.ClientConfig;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Small in-world progress display; module names remain in the existing array list. */
 public final class AutoBuilderHud {
     private AutoBuilderHud() { }
 
-    public static void render(GuiGraphics g, Font font, int height, ClientConfig config) {
+    public static void render(GuiGraphicsExtractor g, Font font, int height, ClientConfig config) {
         AutoBuilderController builder = AutoBuilderController.get();
         if (builder.schematic() == null || (!builder.previewVisible()
                 && builder.status() != AutoBuilderController.Status.RUNNING

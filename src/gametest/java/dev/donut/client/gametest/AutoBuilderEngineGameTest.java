@@ -32,7 +32,7 @@ public final class AutoBuilderEngineGameTest implements FabricClientGameTest {
                 server.runCommand("fill -30 64 -30 30 64 30 minecraft:smooth_stone");
                 server.runCommand("tp @a 0.5 65 4.5 180 15");
                 context.waitTicks(10);
-                world.getClientWorld().waitForChunksRender();
+                world.getConnection().waitForChunksRender();
                 context.waitFor(client->client.player!=null && client.player.onGround());
                 var originalInput=context.computeOnClient(client->client.player.input);
                 context.runOnClient(client->AutoBuilderPacketTrace.begin(client.getConnection()));
@@ -89,7 +89,7 @@ public final class AutoBuilderEngineGameTest implements FabricClientGameTest {
                 server.runCommand("tp @a -17.5 65 -11.5 180 15");
                 context.waitTicks(5);
                 BlockState door=Blocks.OAK_DOOR.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH);
-                BlockState bed=Blocks.RED_BED.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH);
+                BlockState bed=Blocks.BED.red().defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,Direction.NORTH);
                 BlockState plant=Blocks.TALL_GRASS.defaultBlockState();
                 var pairs=List.of(block(0,0,0,door),block(0,1,0,door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF,DoubleBlockHalf.UPPER)),
                         block(4,0,1,bed),block(4,0,0,bed.setValue(BlockStateProperties.BED_PART,BedPart.HEAD)),
@@ -223,12 +223,12 @@ public final class AutoBuilderEngineGameTest implements FabricClientGameTest {
                     builder.getMaterials(client); builder.start();
                 });
                 context.waitTicks(3);
-                context.runOnClient(client->client.setScreen(new InventoryScreen(client.player)));
+                context.runOnClient(client->client.gui.setScreen(new InventoryScreen(client.player)));
                 context.waitTicks(2);
                 context.runOnClient(client->{
                     require(builder.status()==AutoBuilderController.Status.PAUSED,"An inventory menu did not pause construction");
                     require(client.player.input==originalInput,"Menu pause left movement overridden");
-                    client.setScreen(null); builder.resume();
+                    client.gui.setScreen(null); builder.resume();
                 });
                 context.waitTicks(3);
                 context.runOnClient(client->FreecamController.getInstance().setEnabled(true));

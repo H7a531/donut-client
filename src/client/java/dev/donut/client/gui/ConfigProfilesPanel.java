@@ -3,7 +3,6 @@ package dev.donut.client.gui;
 import dev.donut.client.config.ClientConfig;
 import dev.donut.client.config.ConfigProfileStore;
 import dev.donut.client.config.ConfigProfileStore.Profile;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,8 +16,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
@@ -27,9 +27,10 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.util.tinyfd.TinyFileDialogs;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.sdl.SDLDialog;
+import org.lwjgl.sdl.SDL_DialogFileCallback;
+import org.lwjgl.system.MemoryUtil;
 
 import static dev.donut.client.gui.UiPaint.alpha;
 import static dev.donut.client.gui.UiPaint.blend;
@@ -96,7 +97,7 @@ final class ConfigProfilesPanel {
         interactive = false;
     }
 
-    void render(GuiGraphics g, Font font, int x, int y, int width, int height,
+    void render(GuiGraphicsExtractor g, Font font, int x, int y, int width, int height,
                 double mouseX, double mouseY, float fontScale, HitRegistry hits) {
         this.mouseX = mouseX;
         this.mouseY = mouseY;
@@ -140,7 +141,7 @@ final class ConfigProfilesPanel {
         drawEditor(g, font, hits, x + railW + gap, panelY, editorW, panelH, compact, accent);
     }
 
-    private void drawList(GuiGraphics g, Font font, HitRegistry hits, int x, int y, int w, int h, boolean compact, int accent) {
+    private void drawList(GuiGraphicsExtractor g, Font font, HitRegistry hits, int x, int y, int w, int h, boolean compact, int accent) {
         panel(g, x, y, w, h, BORDER);
         int padding = compact ? 9 : 13;
         strong(g, font, "Saved profiles", x + padding, y + padding, TEXT);
@@ -190,7 +191,7 @@ final class ConfigProfilesPanel {
         }
     }
 
-    private void drawProfile(GuiGraphics g, Font font, HitRegistry hits, Profile profile,
+    private void drawProfile(GuiGraphicsExtractor g, Font font, HitRegistry hits, Profile profile,
                              int x, int y, int w, int h, boolean compact) {
         boolean chosen = selected != null && selected.id().equals(profile.id());
         boolean loaded = profile.id().equals(lastLoaded);
@@ -209,7 +210,7 @@ final class ConfigProfilesPanel {
         hits.hit("configsProfile" + profile.id(), x, top, w, bottom - top, () -> select(profile));
     }
 
-    private void drawEditor(GuiGraphics g, Font font, HitRegistry hits, int x, int y, int w, int h,
+    private void drawEditor(GuiGraphicsExtractor g, Font font, HitRegistry hits, int x, int y, int w, int h,
                             boolean compact, int accent) {
         int cardColor = draftColor(false);
         panel(g, x, y, w, h, blend(BORDER, cardColor, .25));
@@ -266,7 +267,7 @@ final class ConfigProfilesPanel {
         }
     }
 
-    private void drawPalette(GuiGraphics g, Font font, HitRegistry hits, int x, int right, int y, int h,
+    private void drawPalette(GuiGraphicsExtractor g, Font font, HitRegistry hits, int x, int right, int y, int h,
                              int color, int accent, boolean compact) {
         int labelW = WorkspacePaint.smallWidth(font, "Accent");
         int hexW = compact ? 53 : 71;
@@ -294,9 +295,11 @@ final class ConfigProfilesPanel {
             nameBox.setValue(draftName);
             nameBox.setResponder(value -> draftName = value);
             hexBox = edit(font, "#RRGGBB", 7);
-            hexBox.setFilter(value -> value.matches("(?i)#?[0-9a-f]{0,6}"));
             hexBox.setValue(draftHex);
-            hexBox.setResponder(value -> draftHex = value);
+            hexBox.setResponder(value -> {
+                if (value.matches("(?i)#?[0-9a-f]{0,6}")) draftHex = value;
+                else hexBox.setValue(draftHex);
+            });
         }
         // The vanilla text area fixes its line-wrap width at construction.
         if (descriptionBox == null || descriptionBox.getWidth() != descriptionWidth) {
@@ -322,7 +325,7 @@ final class ConfigProfilesPanel {
         return box;
     }
 
-    private void field(GuiGraphics g, HitRegistry hits, String id, AbstractWidget field,
+    private void field(GuiGraphicsExtractor g, HitRegistry hits, String id, AbstractWidget field,
                        int x, int y, int w, int h, int accent, int inset) {
         round(g, x, y, w, h, 5, FIELD);
         outline(g, x, y, w, h, 5, field == focused ? alpha(accent, .85) : BORDER);
@@ -337,11 +340,11 @@ final class ConfigProfilesPanel {
             if (field instanceof MultiLineEditBox area) area.refreshScrollAmount();
         }
         field.setAlpha((UiPaint.withOpacity(0xFFFFFFFF) >>> 24) / 255f);
-        field.render(g, (int) mouseX, (int) mouseY, 0f);
+        field.extractRenderState(g, (int) mouseX, (int) mouseY, 0f);
         hits.hit(id, x, y, w, h, () -> focus(field));
     }
 
-    private void button(GuiGraphics g, Font font, HitRegistry hits, String id, String label,
+    private void button(GuiGraphicsExtractor g, Font font, HitRegistry hits, String id, String label,
                         int x, int y, int w, int h, int accent, Runnable action) {
         boolean hover = inside(x, y, w, h);
         int fill = accent == 0 ? (hover ? 0xFF354252 : 0xFF293341) : blend(accent, 0xFFFFFF, hover ? .17 : .02);
@@ -358,13 +361,13 @@ final class ConfigProfilesPanel {
         });
     }
 
-    private static void panel(GuiGraphics g, int x, int y, int w, int h, int edge) {
+    private static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, int edge) {
         round(g, x, y, w, h, 9, SURFACE);
         outline(g, x, y, w, h, 9, edge);
     }
 
     boolean mouseClicked(double x, double y, MouseButtonEvent event, boolean doubled) {
-        if (!interactive || event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+        if (!interactive || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         for (AbstractWidget field : inputFields()) {
             if (!field.isMouseOver(x, y)) continue;
             focus(field);
@@ -398,21 +401,21 @@ final class ConfigProfilesPanel {
 
     boolean keyPressed(KeyEvent event) {
         if (!interactive) return false;
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE && (focused != null || confirmingDelete)) {
+        if (event.key() == InputConstants.KEY_ESCAPE && (focused != null || confirmingDelete)) {
             if (focused != null) focus(null);
             else confirmingDelete = false;
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_F && event.hasControlDown()) {
+        if (event.key() == InputConstants.KEY_F && event.hasControlDown()) {
             focus(searchBox);
             searchBox.moveCursorToEnd(false);
             searchBox.setHighlightPos(0);
             return true;
         }
         if (focused == null) return false;
-        if (event.key() == GLFW.GLFW_KEY_TAB) {
+        if (event.key() == InputConstants.KEY_TAB) {
             List<AbstractWidget> fields = inputFields();
-            int index = fields.indexOf(focused) + ((event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0 ? -1 : 1);
+            int index = fields.indexOf(focused) + ((event.modifiers() & InputConstants.MOD_SHIFT) != 0 ? -1 : 1);
             if (index < 0 || index >= fields.size()) {
                 focus(null);
                 return false;
@@ -420,7 +423,7 @@ final class ConfigProfilesPanel {
             focus(fields.get(index));
             return true;
         }
-        if (focused != descriptionBox && (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER)) {
+        if (focused != descriptionBox && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
             focus(null);
             return true;
         }
@@ -472,20 +475,34 @@ final class ConfigProfilesPanel {
     private void openFolder() {
         try {
             Path directory = Files.createDirectories(store.path().getParent());
-            Util.getPlatform().openPath(directory);
+            com.mojang.blaze3d.Blaze3D.openPath(directory);
         } catch (IOException | SecurityException failure) {
             message("Could not open the Donut config folder. Check that it is accessible.", true);
         }
     }
 
+    private SDL_DialogFileCallback filePicker;
+
     private void chooseImportFile() {
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            var filters = stack.mallocPointer(1).put(stack.UTF8("*.json")).flip();
-            String chosen = TinyFileDialogs.tinyfd_openFileDialog("Import Donut config",
-                    store.path().getParent() + File.separator, filters, "Donut config (*.json)", false);
-            if (chosen != null) importFiles(List.of(Path.of(chosen)));
+        if (filePicker != null) return;
+        var client = Minecraft.getInstance();
+        filePicker = SDL_DialogFileCallback.create((userdata, files, filter) -> {
+            long first = files == 0 ? 0 : MemoryUtil.memGetAddress(files);
+            String path = first == 0 ? null : MemoryUtil.memUTF8(first);
+            client.schedule(() -> {
+                filePicker.free();
+                filePicker = null;
+                if (path != null) importFiles(List.of(Path.of(path)));
+                else if (files == 0) message("Could not open the file picker. Drop a JSON profile here.", true);
+            });
+        });
+        try {
+            SDLDialog.SDL_ShowOpenFileDialog(filePicker, 0, client.getWindow().handle(), null,
+                    store.path().getParent().toString(), false);
         } catch (RuntimeException | LinkageError failure) {
-            message("Could not open the file picker. Drop a shared config file here to import it.", true);
+            filePicker.free();
+            filePicker = null;
+            message("Could not open the file picker. Drop a JSON profile here.", true);
         }
     }
 

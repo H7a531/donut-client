@@ -40,11 +40,11 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
-import org.lwjgl.glfw.GLFW;
+
 
 /** Real sidebar title, team names, custom display/value components, input and non-mutating privacy. */
 public final class NameHiderGameTest implements FabricClientGameTest {
-    private static final int MODULE = 8, TEST_KEY = GLFW.GLFW_KEY_F9;
+    private static final int MODULE = 8, TEST_KEY = InputConstants.KEY_F9;
     private static final String OBJECTIVE = "name_hider_test";
 
     @Override public void runTest(ClientGameTestContext context) {
@@ -56,11 +56,11 @@ public final class NameHiderGameTest implements FabricClientGameTest {
         Runnable save = () -> { saves.incrementAndGet(); store.save(config); };
         String originalBinding = context.computeOnClient(client -> ModuleKeybinds.mapping(MODULE).saveString());
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
-        boolean originalHideGui = context.computeOnClient(client -> client.options.hideGui);
+        boolean originalHideGui = context.computeOnClient(client -> client.gui.hud.isHidden());
         context.runOnClient(client -> {
             client.options.guiScale().set(1);
-            client.options.hideGui = false;
-            client.resizeDisplay();
+            if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
+            client.resizeGui();
         });
         context.getInput().resizeWindow(1280, 800);
         try (var world = context.worldBuilder().create()) {
@@ -70,7 +70,7 @@ public final class NameHiderGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -20 64 -12 20 80 -8 minecraft:light_gray_concrete");
             world.getServer().runCommand("tp @a 0.5 65 0.5 180 0");
             context.waitTicks(5);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             context.waitFor(client -> client.player != null && client.player.onGround()
                     && Math.abs(client.player.getY() - 65) < .01);
             testSettings(context, config, store, save, saves);
@@ -81,8 +81,8 @@ public final class NameHiderGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 ModuleKeybinds.setKey(client, MODULE, InputConstants.getKey(originalBinding));
                 client.options.guiScale().set(originalScale);
-                client.options.hideGui = originalHideGui;
-                client.resizeDisplay();
+                if (client.gui.hud.isHidden() != originalHideGui) client.gui.hud.toggle();
+                client.resizeGui();
             });
             try { Files.deleteIfExists(fixture); }
             catch (IOException error) { throw new AssertionError("Cannot remove the Name Hider configuration fixture", error); }
@@ -128,7 +128,7 @@ public final class NameHiderGameTest implements FabricClientGameTest {
                 "Name Hider did not capture its shortcut"));
         require(config.nameHider.enabled && saves.get() == beforeBinding,
                 "Capturing the Name Hider shortcut changed its module settings");
-        context.runOnClient(client -> { client.options.guiScale().set(2); client.resizeDisplay(); });
+        context.runOnClient(client -> { client.options.guiScale().set(2); client.resizeGui(); });
         GuiTestInput.settle(context);
         GuiTestInput.click(context, "m8.blurScoreboard");
         require(store.load().nameHider.blurScoreboard, "The scaled scoreboard blur setting did not save");
@@ -144,7 +144,7 @@ public final class NameHiderGameTest implements FabricClientGameTest {
         context.getInput().pressKey(open);
         context.waitForScreen(DonutScreen.class);
         GuiTestInput.settle(context);
-        ClientConfig production = context.computeOnClient(client -> screenConfig((DonutScreen) client.screen));
+        ClientConfig production = context.computeOnClient(client -> screenConfig((DonutScreen) client.gui.screen()));
         ConfigStore productionStore = new ConfigStore(DonutConfigPaths.resolve(FabricLoader.getInstance().getConfigDir()).active());
         boolean enabled = production.nameHider.enabled, showHud = production.showHud, progress = production.progressBar.enabled;
         boolean originalBlur = production.nameHider.blurScoreboard;
@@ -158,8 +158,8 @@ public final class NameHiderGameTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             context.runOnClient(client -> {
                 client.options.guiScale().set(1);
-                client.options.hideGui = true;
-                client.resizeDisplay();
+                if (client.gui.hud.isHidden() != true) client.gui.hud.toggle();
+                client.resizeGui();
                 production.nameHider.enabled = false;
                 production.nameHider.blurScoreboard = false;
                 production.showHud = false;
@@ -167,7 +167,7 @@ public final class NameHiderGameTest implements FabricClientGameTest {
             });
             context.waitTicks(3);
             Path scene = screenshot(context, "namehider-02-sidebar-scene");
-            context.runOnClient(client -> client.options.hideGui = false);
+            context.runOnClient(client -> { if (client.gui.hud.isHidden() != false) client.gui.hud.toggle(); });
             context.waitTicks(2);
             Path off = screenshot(context, "namehider-03-sidebar-visible");
             int ordinaryWidth = context.computeOnClient(client -> sidebarWidth(client.font, client.level.getScoreboard(), username, false));
@@ -177,7 +177,7 @@ public final class NameHiderGameTest implements FabricClientGameTest {
             context.waitTicks(6);
             require(NameHiderController.isEnabled() && productionStore.load().nameHider.enabled,
                     "The production Name Hider shortcut did not enable and save the module");
-            context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(TEST_KEY)));
+            context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(TEST_KEY)));
             context.waitTicks(2);
             require(NameHiderController.isEnabled(), "A repeated held key toggled Name Hider again");
             context.getInput().releaseKey(TEST_KEY);
@@ -213,7 +213,7 @@ public final class NameHiderGameTest implements FabricClientGameTest {
                 production.nameHider.blurScoreboard = originalBlur;
                 production.showHud = showHud;
                 production.progressBar.enabled = progress;
-                client.options.hideGui = false;
+                if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
                 productionStore.save(production);
             });
         }
@@ -225,7 +225,7 @@ public final class NameHiderGameTest implements FabricClientGameTest {
             int guiScale = scale;
             context.runOnClient(client -> {
                 client.options.guiScale().set(guiScale);
-                client.resizeDisplay();
+                client.resizeGui();
                 config.nameHider.enabled = false;
                 config.nameHider.blurScoreboard = true;
             });
@@ -411,8 +411,8 @@ public final class NameHiderGameTest implements FabricClientGameTest {
 
     private static Path screenshot(ClientGameTestContext context, String name) {
         context.runOnClient(client -> {
-            client.gui.getChat().clearMessages(false);
-            client.getToastManager().clear();
+            client.gui.hud.getChat().clearMessages(false);
+            client.gui.toastManager().clear();
         });
         return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(1280, 800));
     }

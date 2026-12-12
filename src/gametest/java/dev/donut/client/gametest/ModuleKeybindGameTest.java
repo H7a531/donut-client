@@ -17,11 +17,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptio
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.KeyEvent;
-import org.lwjgl.glfw.GLFW;
+
 
 /** Uses the production screen, saved options and keyboard event route in an isolated game-test world. */
 public final class ModuleKeybindGameTest implements FabricClientGameTest {
-    private static final int[] TEST_KEYS = {GLFW.GLFW_KEY_F8, GLFW.GLFW_KEY_F9, GLFW.GLFW_KEY_F10};
+    private static final int[] TEST_KEYS = {InputConstants.KEY_F8, InputConstants.KEY_F9, InputConstants.KEY_F10};
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -32,15 +32,15 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                 ModuleKeybinds.mapping(5).saveString(), ModuleKeybinds.mapping(8).saveString(),
                 ModuleKeybinds.mapping(2).saveString()});
         int originalGuiScale = context.computeOnClient(client -> client.options.guiScale().get());
-        boolean originalHideGui = context.computeOnClient(client -> client.options.hideGui);
+        boolean originalHideGui = context.computeOnClient(client -> client.gui.hud.isHidden());
         KeyMapping openGui = context.computeOnClient(client -> Arrays.stream(client.options.keyMappings)
                 .filter(key -> key.getName().equals("key.donut.open_gui")).findFirst().orElseThrow());
         String originalOpenKey = context.computeOnClient(client -> openGui.saveString());
         context.runOnClient(client -> {
-            openGui.setKey(InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_RIGHT_SHIFT));
+            openGui.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_RSHIFT));
             KeyMapping.resetMapping();
             client.options.guiScale().set(1);
-            client.options.hideGui = false;
+            if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
         });
         context.getInput().resizeWindow(1280, 800);
 
@@ -53,7 +53,7 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                 world.getServer().runCommand("setblock 2 65 0 minecraft:spawner");
                 world.getServer().runCommand("tp @a 0.5 65 8.5 180 10");
                 context.waitTicks(5);
-                world.getClientWorld().waitForChunksRender();
+                world.getConnection().waitForChunksRender();
                 context.waitFor(client -> client.player != null && client.player.onGround());
 
                 try {
@@ -78,22 +78,22 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                     // Escape cancels capture without closing the GUI or changing the existing binding.
                     GuiTestInput.click(context, "keybind5");
                     screenshot(context, "donut-keybind-02-listening");
-                    context.getInput().holdKey(GLFW.GLFW_KEY_ESCAPE);
-                    context.runOnClient(client -> client.screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0)));
-                    context.runOnClient(client -> require(client.screen instanceof DonutScreen,
+                    context.getInput().holdKey(InputConstants.KEY_ESCAPE);
+                    context.runOnClient(client -> client.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)));
+                    context.runOnClient(client -> require(client.gui.screen() instanceof DonutScreen,
                             "A repeated Escape should not close the screen after cancelling key capture"));
-                    context.getInput().releaseKey(GLFW.GLFW_KEY_ESCAPE);
+                    context.getInput().releaseKey(InputConstants.KEY_ESCAPE);
                     assertKey(context, 0, TEST_KEYS[0]);
 
                     // Both documented clear shortcuts work, and keyboard capture can start again afterwards.
                     GuiTestInput.click(context, "keybind8");
-                    context.getInput().pressKey(GLFW.GLFW_KEY_DELETE);
+                    context.getInput().pressKey(InputConstants.KEY_DELETE);
                     context.runOnClient(client -> require(ModuleKeybinds.mapping(8).isUnbound(),
                             "Delete did not clear the selected module binding"));
                     GuiTestInput.click(context, "keybind8");
                     context.getInput().pressKey(TEST_KEYS[1]);
                     GuiTestInput.click(context, "keybind5");
-                    context.getInput().pressKey(GLFW.GLFW_KEY_BACKSPACE);
+                    context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
                     context.runOnClient(client -> require(ModuleKeybinds.mapping(5).isUnbound(),
                             "Backspace did not clear the selected module binding"));
                     GuiTestInput.click(context, "keybind5");
@@ -101,9 +101,9 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
 
                     // A mouse binding goes through the same capture flow, then returns to a keyboard key.
                     GuiTestInput.click(context, "keybind2");
-                    context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_4);
+                    context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_4);
                     context.runOnClient(client -> require(ModuleKeybinds.mapping(2).saveString().equals(
-                                    InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_4).getName()),
+                                    InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_4).getName()),
                             "Mouse button capture did not update the Freecam binding"));
                     GuiTestInput.click(context, "keybind2");
                     context.getInput().pressKey(TEST_KEYS[2]);
@@ -129,7 +129,7 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
 
                     context.runOnClient(client -> {
                         client.options.guiScale().set(2);
-                        client.resizeDisplay();
+                        client.resizeGui();
                     });
                     context.waitTicks(2);
                     screenshot(context, "donut-keybind-03-assigned-scaled");
@@ -138,7 +138,7 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                     screenshot(context, "donut-keybind-04-settings-listening-scaled");
                     context.getInput().pressKey(TEST_KEYS[0]);
                     assertKey(context, 0, TEST_KEYS[0]);
-                    context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+                    context.getInput().pressKey(InputConstants.KEY_ESCAPE);
                     context.waitForScreen(null);
 
                     // Holding a newly bound key toggles once; releasing it does not queue a second toggle.
@@ -147,7 +147,7 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                     context.waitTicks(6);
                     require(store.load().fullbright.enabled != brightBefore, "The Fullbright binding did not toggle its module");
                     // Simulate the click enqueued by GLFW_REPEAT while the physical key stays held.
-                    context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(TEST_KEYS[0])));
+                    context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(TEST_KEYS[0])));
                     context.waitTicks(2);
                     require(store.load().fullbright.enabled != brightBefore, "A repeated key event toggled the module again");
                     context.getInput().releaseKey(TEST_KEYS[0]);
@@ -159,7 +159,7 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                     // Closing the GUI while an unrelated movement key is held must leave shortcuts usable.
                     openGui(context, openGui);
                     context.getInput().holdKey(options -> options.keySprint);
-                    context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+                    context.getInput().pressKey(InputConstants.KEY_ESCAPE);
                     context.waitForScreen(null);
                     context.waitTicks(2);
                     context.getInput().pressKey(TEST_KEYS[0]);
@@ -180,7 +180,7 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                     openGui(context, openGui);
                     context.getInput().pressKey(TEST_KEYS[0]);
                     require(store.load().fullbright.enabled == brightBefore, "A module toggled while its GUI was open");
-                    context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+                    context.getInput().pressKey(InputConstants.KEY_ESCAPE);
                     context.waitForScreen(null);
                     context.waitTicks(2);
                     require(store.load().fullbright.enabled == brightBefore, "A GUI key press replayed after closing it");
@@ -189,13 +189,13 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                     setModule(context, store, 1, true);
                     assertHudRows(context);
                     screenshot(context, "donut-arraylist-01-active-scaled");
-                    context.getInput().pressKey(GLFW.GLFW_KEY_F1);
-                    context.runOnClient(client -> require(client.options.hideGui, "F1 did not hide the HUD"));
+                    context.getInput().pressKey(InputConstants.KEY_F1);
+                    context.runOnClient(client -> require(client.gui.hud.isHidden(), "F1 did not hide the HUD"));
                     screenshot(context, "donut-arraylist-02-hidden-with-f1");
-                    context.getInput().pressKey(GLFW.GLFW_KEY_F1);
+                    context.getInput().pressKey(InputConstants.KEY_F1);
                     context.runOnClient(client -> {
                         client.options.guiScale().set(1);
-                        client.resizeDisplay();
+                        client.resizeGui();
                     });
                     context.waitTicks(2);
                     assertHudRows(context);
@@ -210,7 +210,7 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                     context.runOnClient(client -> {
                         freecam.setEnabled(false);
                         for (int module = 0; module < TEST_KEYS.length; module++) {
-                            ModuleKeybinds.setKey(client, module, InputConstants.Type.KEYSYM.getOrCreate(TEST_KEYS[module]));
+                            ModuleKeybinds.setKey(client, module, InputConstants.Type.KEYBOARD.getOrCreate(TEST_KEYS[module]));
                         }
                     });
                     context.getInput().releaseKey(TEST_KEYS[0]);
@@ -233,9 +233,9 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
                 openGui.setKey(InputConstants.getKey(originalOpenKey));
                 KeyMapping.resetMapping();
                 client.options.guiScale().set(originalGuiScale);
-                client.options.hideGui = originalHideGui;
+                if (client.gui.hud.isHidden() != originalHideGui) client.gui.hud.toggle();
                 client.options.save();
-                client.resizeDisplay();
+                client.resizeGui();
             });
         }
     }
@@ -267,7 +267,7 @@ public final class ModuleKeybindGameTest implements FabricClientGameTest {
 
     private static void assertKey(ClientGameTestContext context, int module, int key) {
         context.runOnClient(client -> require(ModuleKeybinds.mapping(moduleId(module)).saveString().equals(
-                        InputConstants.Type.KEYSYM.getOrCreate(key).getName()),
+                        InputConstants.Type.KEYBOARD.getOrCreate(key).getName()),
                 "The selected key was not assigned to module " + module));
     }
 

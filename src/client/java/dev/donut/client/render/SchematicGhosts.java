@@ -58,9 +58,9 @@ final class SchematicGhosts {
         List<ChunkPos> columns = new ArrayList<>(169);
         for (int x = cx - 6; x <= cx + 6; x++)
             for (int z = cz - 6; z <= cz + 6; z++) columns.add(new ChunkPos(x, z));
-        columns.sort(Comparator.comparingInt(p -> (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz)));
+        columns.sort(Comparator.comparingInt(p -> (p.x() - cx) * (p.x() - cx) + (p.z() - cz) * (p.z() - cz)));
         for (ChunkPos column : columns) {
-            for (Ghost ghost : current.columns.getOrDefault(column.toLong(), List.of())) {
+            for (Ghost ghost : current.columns.getOrDefault(column.pack(), List.of())) {
                 if (Vec3.atCenterOf(ghost.pos).distanceToSqr(camera) > 96 * 96) continue;
                 visible.add(ghost);
                 if (visible.size() >= 8192) return visible;
@@ -74,7 +74,7 @@ final class SchematicGhosts {
         for (Schematic.Block block : schematic.blocks()) {
             if (request != generation.get()) throw new CancellationException();
             BlockPos pos = transform.apply(block.pos());
-            columns.computeIfAbsent(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4), key -> new ArrayList<>())
+            columns.computeIfAbsent(ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4), key -> new ArrayList<>())
                     .add(new Ghost(pos, transform.apply(block.state())));
         }
         return new Index(schematic, transform, columns);

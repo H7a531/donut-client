@@ -51,7 +51,7 @@ public final class AutoTotemGameTest implements FabricClientGameTest {
         advance(context, controller, 6);
         require(serverHas(server, player -> player.getOffhandItem().is(Items.SHIELD)),
                 "Auto Totem replaced the offhand before it was armed");
-        require(context.computeOnClient(client -> client.screen == null), "Unarmed Auto Totem opened the inventory");
+        require(context.computeOnClient(client -> client.gui.screen() == null), "Unarmed Auto Totem opened the inventory");
 
         arm(context, server, controller);
         server.runCommand("item replace entity @a weapon.offhand with minecraft:shield");
@@ -63,9 +63,9 @@ public final class AutoTotemGameTest implements FabricClientGameTest {
             settings.closeDelay = 2;
         });
         advance(context, controller, 2);
-        require(context.computeOnClient(client -> client.screen == null), "Inventory opened before the reaction delay elapsed");
+        require(context.computeOnClient(client -> client.gui.screen() == null), "Inventory opened before the reaction delay elapsed");
         advance(context, controller, 1);
-        require(context.computeOnClient(client -> client.screen instanceof InventoryScreen && controller.ownsInventory()),
+        require(context.computeOnClient(client -> client.gui.screen() instanceof InventoryScreen && controller.ownsInventory()),
                 "Auto Totem did not open and take ownership of its inventory screen");
 
         until(context, server, controller, player -> player.getOffhandItem().is(Items.TOTEM_OF_UNDYING)
@@ -75,7 +75,7 @@ public final class AutoTotemGameTest implements FabricClientGameTest {
                         && player.getInventory().getItem(10).is(Items.IRON_SWORD)),
                 "Inventory swaps did not preserve both displaced items in their source slots");
         advance(context, controller, 16);
-        require(context.computeOnClient(client -> client.screen == null && !controller.ownsInventory()),
+        require(context.computeOnClient(client -> client.gui.screen() == null && !controller.ownsInventory()),
                 "Auto Totem did not close and release its own inventory");
 
         server.runCommand("item replace entity @a inventory.2 with minecraft:totem_of_undying");
@@ -84,14 +84,14 @@ public final class AutoTotemGameTest implements FabricClientGameTest {
                 && client.player.getInventory().getItem(11).is(Items.TOTEM_OF_UNDYING));
         var manualScreen = context.computeOnClient(client -> {
             var inventory = new InventoryScreen(client.player);
-            client.setScreen(inventory);
+            client.gui.setScreen(inventory);
             inventory.getMenu().setCarried(new ItemStack(Items.STICK));
             return inventory;
         });
         advance(context, controller, 12);
         require(serverHas(server, player -> player.getOffhandItem().isEmpty()),
                 "Inventory mode swapped items while the cursor was carrying a stack");
-        require(context.computeOnClient(client -> client.screen == manualScreen
+        require(context.computeOnClient(client -> client.gui.screen() == manualScreen
                         && manualScreen.getMenu().getCarried().is(Items.STICK)),
                 "Auto Totem changed the player's inventory screen or carried stack");
 
@@ -99,10 +99,10 @@ public final class AutoTotemGameTest implements FabricClientGameTest {
         until(context, server, controller, player -> player.getOffhandItem().is(Items.TOTEM_OF_UNDYING),
                 "Inventory mode did not refill after clearing the cursor");
         advance(context, controller, 16);
-        require(context.computeOnClient(client -> client.screen == manualScreen),
+        require(context.computeOnClient(client -> client.gui.screen() == manualScreen),
                 "Auto Totem closed the player's own inventory screen");
         context.runOnClient(client -> client.player.closeContainer());
-        context.waitFor(client -> client.screen == null);
+        context.waitFor(client -> client.gui.screen() == null);
     }
 
     private static void hotbarMode(ClientGameTestContext context, TestServerContext server,
@@ -135,7 +135,7 @@ public final class AutoTotemGameTest implements FabricClientGameTest {
         server.runCommand("item replace entity @a hotbar.4 with minecraft:totem_of_undying");
         context.waitFor(client -> client.player.getInventory().getItem(RESERVE_INDEX).is(Items.TOTEM_OF_UNDYING));
         advance(context, controller, 1);
-        require(context.computeOnClient(client -> client.screen == null && controller.ownsInventory()
+        require(context.computeOnClient(client -> client.gui.screen() == null && controller.ownsInventory()
                         && client.player.getInventory().getSelectedSlot() == RESERVE_INDEX),
                 "Hotbar Swap did not select the spare totem while leaving the screen closed");
         until(context, server, controller, player -> player.getOffhandItem().is(Items.TOTEM_OF_UNDYING),
@@ -144,7 +144,7 @@ public final class AutoTotemGameTest implements FabricClientGameTest {
         require(serverHas(server, player -> player.getInventory().getItem(RESERVE_INDEX).is(Items.SHIELD)
                         && player.getInventory().getSelectedSlot() == 0),
                 "Hotbar Swap did not preserve the offhand item and restore the original slot on the server");
-        require(context.computeOnClient(client -> client.screen == null && !controller.ownsInventory()
+        require(context.computeOnClient(client -> client.gui.screen() == null && !controller.ownsInventory()
                         && client.player.getInventory().getSelectedSlot() == 0),
                 "Hotbar Swap did not finish and release inventory ownership");
 
@@ -181,11 +181,11 @@ public final class AutoTotemGameTest implements FabricClientGameTest {
         for (int tick = 0; tick < ticks; tick++) {
             context.runOnClient(client -> {
                 boolean active = client.isWindowActive();
-                client.setWindowActive(true);
+                ((dev.donut.client.gametest.mixin.WindowFocusAccessor) (Object) client.getWindow()).donut$focus(true);
                 try {
                     controller.tick(client);
                 } finally {
-                    client.setWindowActive(active);
+                    ((dev.donut.client.gametest.mixin.WindowFocusAccessor) (Object) client.getWindow()).donut$focus(active);
                 }
             });
             context.waitTick();

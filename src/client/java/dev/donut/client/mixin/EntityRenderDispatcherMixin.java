@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class EntityRenderDispatcherMixin {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private void donut$hideBodyAroundCamera(Entity entity, Frustum frustum,
-                                          double cameraX, double cameraY, double cameraZ,
+                                          double cameraX, double cameraY, double cameraZ, float partialTick,
                                           CallbackInfoReturnable<Boolean> cir) {
         if (!FreecamController.enabled() || entity != Minecraft.getInstance().player) return;
         // Use the actual interpolated render camera, rather than its next simulation position.

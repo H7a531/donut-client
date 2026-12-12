@@ -17,7 +17,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Real menu/category/search, persisted exact seed, native validation, settings and production shortcut. */
 public final class BlockEspGuiGameTest implements FabricClientGameTest {
@@ -28,7 +28,7 @@ public final class BlockEspGuiGameTest implements FabricClientGameTest {
         int scale = context.computeOnClient(mc -> mc.options.guiScale().get());
         String key = context.computeOnClient(mc -> ModuleKeybinds.mapping(13).saveString());
         context.getInput().resizeWindow(1280, 800);
-        context.runOnClient(mc -> { mc.options.guiScale().set(1); mc.resizeDisplay(); });
+        context.runOnClient(mc -> { mc.options.guiScale().set(1); mc.resizeGui(); });
         try (var world = context.worldBuilder().create()) {
             GuiTestInput.openAnimated(context, () -> new DonutScreen(config, () -> store.save(config)));
             GuiTestInput.click(context, "search"); GuiTestInput.type(context, "blockesp");
@@ -39,7 +39,7 @@ public final class BlockEspGuiGameTest implements FabricClientGameTest {
             require(store.load().blockEsp.favorite && !store.load().blockEsp.coal && store.load().blockEsp.emerald, "Target preferences did not persist");
             GuiTestInput.clickOpeningScreen(context, "m13.seed"); context.waitForScreen(BlockEspSeedScreen.class);
             edit(context, "9223372036854775808"); click(context, "Apply seed");
-            require(context.computeOnClient(mc -> mc.screen instanceof BlockEspSeedScreen), "Overflowing seed was accepted");
+            require(context.computeOnClient(mc -> mc.gui.screen() instanceof BlockEspSeedScreen), "Overflowing seed was accepted");
             require(store.load().blockEsp.seed.equals(BlockEspSettings.DEFAULT_SEED), "Invalid seed damaged saved preferences");
             edit(context, "-9223372036854775808"); click(context, "Apply seed");
             context.waitForScreen(DonutScreen.class);
@@ -49,15 +49,15 @@ public final class BlockEspGuiGameTest implements FabricClientGameTest {
             GuiTestInput.click(context, "m13.tracers");
             require(store.load().blockEsp.tracers, "Tracer preference did not persist");
             context.takeScreenshot(TestScreenshotOptions.of("blockesp-02-settings").withSize(1280, 800));
-            GuiTestInput.click(context, "keybind13"); context.getInput().pressKey(GLFW.GLFW_KEY_F9);
+            GuiTestInput.click(context, "keybind13"); context.getInput().pressKey(InputConstants.KEY_F9);
             GuiTestInput.closeAnimated(context);
             var production = new ConfigStore(DonutConfigPaths.resolve(FabricLoader.getInstance().getConfigDir()).active());
             boolean before = production.load().blockEsp.enabled;
-            context.getInput().pressKey(GLFW.GLFW_KEY_F9); context.waitTicks(3);
+            context.getInput().pressKey(InputConstants.KEY_F9); context.waitTicks(3);
             require(production.load().blockEsp.enabled != before, "Production BlockESP shortcut did not toggle");
-            context.getInput().pressKey(GLFW.GLFW_KEY_F9); context.waitTicks(3);
+            context.getInput().pressKey(InputConstants.KEY_F9); context.waitTicks(3);
             require(production.load().blockEsp.enabled == before, "Production BlockESP shortcut did not restore state");
-            context.runOnClient(mc -> { mc.options.guiScale().set(2); mc.resizeDisplay(); });
+            context.runOnClient(mc -> { mc.options.guiScale().set(2); mc.resizeGui(); });
             GuiTestInput.openAnimated(context, () -> new DonutScreen(config, () -> store.save(config)));
             GuiTestInput.click(context, "search"); GuiTestInput.type(context, "deepslate");
             GuiTestInput.click(context, "module13");
@@ -67,23 +67,23 @@ public final class BlockEspGuiGameTest implements FabricClientGameTest {
         } finally {
             context.runOnClient(mc -> {
                 ModuleKeybinds.setKey(mc, 13, com.mojang.blaze3d.platform.InputConstants.getKey(key));
-                mc.options.guiScale().set(scale); mc.resizeDisplay();
+                mc.options.guiScale().set(scale); mc.resizeGui();
             });
             try { Files.deleteIfExists(fixture); } catch (Exception error) { throw new AssertionError(error); }
         }
     }
     private static void edit(ClientGameTestContext context, String value) {
-        context.runOnClient(mc -> ((EditBox) mc.screen.children().stream().filter(child -> child instanceof EditBox).findFirst().orElseThrow()).setValue(value));
+        context.runOnClient(mc -> ((EditBox) mc.gui.screen().children().stream().filter(child -> child instanceof EditBox).findFirst().orElseThrow()).setValue(value));
         context.waitTick();
     }
     private static void click(ClientGameTestContext context, String label) {
         context.runOnClient(mc -> {
-            Button button = mc.screen.children().stream().filter(child -> child instanceof Button).map(child -> (Button) child)
+            Button button = mc.gui.screen().children().stream().filter(child -> child instanceof Button).map(child -> (Button) child)
                     .filter(child -> child.getMessage().getString().equals(label)).findFirst().orElseThrow();
             var event = new MouseButtonEvent(button.getX() + button.getWidth() / 2.0, button.getY() + button.getHeight() / 2.0, new MouseButtonInfo(0, 0));
-            require(mc.screen.mouseClicked(event, false), "Seed editor ignored " + label);
+            require(mc.gui.screen().mouseClicked(event, false), "Seed editor ignored " + label);
             // Applying can replace the current screen. Release the button on the new screen if present.
-            if (mc.screen != null) mc.screen.mouseReleased(event);
+            if (mc.gui.screen() != null) mc.gui.screen().mouseReleased(event);
         });
         context.waitTicks(2);
     }

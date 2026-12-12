@@ -73,7 +73,7 @@ public final class TriggerbotController {
         else if (airborneSince < 0) airborneSince = tick;
 
         // Use the vanilla crosshair raycast at the current position after entity movement.
-        client.gameRenderer.pick(1.0F);
+        ((dev.donut.client.mixin.MinecraftPickAccessor) client).donut$pick(1.0F);
         if (!(client.hitResult instanceof EntityHitResult hit) || !(hit.getEntity() instanceof LivingEntity target)
                 || !isTarget(player, target, settings) || !clearLine(player, hit.getLocation())) {
             trackedTarget = null;
@@ -94,7 +94,7 @@ public final class TriggerbotController {
         if (settings.skipShielding && !disablesShield(held) && shieldBlocks(target, player)) return;
 
         client.gameMode.attack(player, target);
-        player.swing(InteractionHand.MAIN_HAND);
+        player.swing(InteractionHand.MAIN_HAND, player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), false);
         lastAttack = tick;
         chargeReady = -1;
     }
@@ -153,7 +153,7 @@ public final class TriggerbotController {
         var shield = blocking.get(DataComponents.BLOCKS_ATTACKS);
         if (shield == null) return false;
         var damage = attacker.level().damageSources().playerAttack(attacker);
-        if (shield.bypassedBy().map(damage::is).orElse(false)) return false;
+        if (shield.bypassedBy().map(types -> types.contains(damage.typeHolder())).orElse(false)) return false;
         Vec3 towardAttacker = attacker.position().subtract(target.position()).multiply(1, 0, 1).normalize();
         Vec3 facing = target.calculateViewVector(0, target.getYHeadRot());
         return shield.resolveBlockedDamage(damage, 1, Math.acos(Mth.clamp(towardAttacker.dot(facing), -1.0, 1.0))) > 0;
@@ -165,7 +165,7 @@ public final class TriggerbotController {
     }
 
     private static boolean canAct(Minecraft client, LocalPlayer player) {
-        return player != null && client.level != null && client.gameMode != null && client.screen == null
+        return player != null && client.level != null && client.gameMode != null && client.gui.screen() == null
                 && !client.isPaused() && client.isWindowActive() && client.getCameraEntity() == player
                 && player.isAlive() && !player.isSpectator() && !player.isUsingItem() && !player.isHandsBusy()
                 && !client.gameMode.isDestroying() && !FreecamController.enabled() && !AutoBuilderController.get().isRunning()

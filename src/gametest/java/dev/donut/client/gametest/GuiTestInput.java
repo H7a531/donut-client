@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Drives the real tile/inspector UI through its normal mouse and keyboard handlers. */
 final class GuiTestInput {
@@ -27,7 +27,7 @@ final class GuiTestInput {
         reveal(context, id);
         moveTo(context, id);
         context.runOnClient(client -> {
-            DonutScreen screen = screen(client.screen);
+            DonutScreen screen = screen(client.gui.screen());
             Bounds hit = find(screen, id);
             require(hit != null, "Control disappeared before clicking: " + id);
             clickLocal(screen, hit.x + hit.w / 2, hit.y + hit.h / 2, button);
@@ -37,7 +37,7 @@ final class GuiTestInput {
 
     static void moveTo(ClientGameTestContext context, String id) {
         double[] position = context.computeOnClient(client -> {
-            DonutScreen screen = screen(client.screen);
+            DonutScreen screen = screen(client.gui.screen());
             Bounds hit = find(screen, id);
             require(hit != null, "Cannot hover control: " + id);
             return windowPosition(screen, hit.x + hit.w / 2, hit.y + hit.h / 2, client.getWindow().getGuiScale());
@@ -48,14 +48,14 @@ final class GuiTestInput {
 
     static void type(ClientGameTestContext context, String value) {
         context.runOnClient(client -> value.codePoints().forEach(codepoint -> require(
-                screen(client.screen).charTyped(new CharacterEvent(codepoint, 0)), "GUI did not consume text")));
+                screen(client.gui.screen()).charTyped(new CharacterEvent(codepoint)), "GUI did not consume text")));
         settle(context);
     }
 
     static void settle(ClientGameTestContext context) {
         context.waitTick();
         context.waitFor(client -> {
-            DonutScreen screen = screen(client.screen);
+            DonutScreen screen = screen(client.gui.screen());
             return number(screen, "screenProgress") == 1 && number(screen, "contentProgress") == 1
                     && number(screen, "detailProgress") == 1
                     && (field(screen, "colorEditor") == null || number(screen, "modalProgress") == 1);
@@ -70,7 +70,7 @@ final class GuiTestInput {
         });
         context.waitForScreen(DonutScreen.class);
         context.waitFor(client -> {
-            double progress = number(screen(client.screen), "screenProgress");
+            double progress = number(screen(client.gui.screen()), "screenProgress");
             require(progress < 1, "Opening skipped its transition");
             return progress > 0;
         });
@@ -83,17 +83,17 @@ final class GuiTestInput {
         reveal(context, id);
         moveTo(context, id);
         settle(context);
-        boolean changed = context.computeOnClient(client -> number(screen(client.screen), "selectedModule") != module
-                || number(screen(client.screen), "previewModule") != module);
+        boolean changed = context.computeOnClient(client -> number(screen(client.gui.screen()), "selectedModule") != module
+                || number(screen(client.gui.screen()), "previewModule") != module);
         context.runOnClient(client -> {
-            DonutScreen screen = screen(client.screen);
+            DonutScreen screen = screen(client.gui.screen());
             Bounds hit = find(screen, id);
             clickLocal(screen, hit.x + 10, hit.y + 10, 0);
             require(number(screen, "selectedModule") == module, "Tile did not select the inspector");
             require(number(screen, "detailProgress") == (changed ? 0 : 1), "Inspector selection used the wrong transition");
         });
         if (changed) context.waitFor(client -> {
-            double progress = number(screen(client.screen), "detailProgress");
+            double progress = number(screen(client.gui.screen()), "detailProgress");
             require(progress < 1, "Inspector skipped intermediate frames");
             return progress > .1;
         });
@@ -104,15 +104,15 @@ final class GuiTestInput {
         settle(context);
         moveTo(context, "close");
         context.runOnClient(client -> {
-            DonutScreen screen = screen(client.screen);
+            DonutScreen screen = screen(client.gui.screen());
             Bounds hit = find(screen, "close");
             clickLocal(screen, hit.x + hit.w / 2, hit.y + hit.h / 2, 0);
-            require(client.screen == screen && (boolean) field(screen, "closing"), "Closing skipped its exit animation");
+            require(client.gui.screen() == screen && (boolean) field(screen, "closing"), "Closing skipped its exit animation");
             require(number(screen, "screenProgress") == 1, "Closing snapped opacity");
         });
         context.waitFor(client -> {
-            require(client.screen instanceof DonutScreen, "Closing skipped the fade transition");
-            double progress = number(client.screen, "screenProgress");
+            require(client.gui.screen() instanceof DonutScreen, "Closing skipped the fade transition");
+            double progress = number(client.gui.screen(), "screenProgress");
             return progress > 0 && progress < 1;
         });
         context.waitForScreen(null);
@@ -123,7 +123,7 @@ final class GuiTestInput {
         reveal(context, id);
         moveTo(context, id);
         context.runOnClient(client -> {
-            DonutScreen screen = screen(client.screen);
+            DonutScreen screen = screen(client.gui.screen());
             Bounds hit = find(screen, id);
             clickLocal(screen, hit.x + hit.w / 2, hit.y + hit.h / 2, 0);
             require(number(screen, progressField) == 0, "Content skipped its fade: " + id);
@@ -132,11 +132,11 @@ final class GuiTestInput {
     }
 
     static boolean visible(ClientGameTestContext context, String id) {
-        return context.computeOnClient(client -> find(screen(client.screen), id) != null);
+        return context.computeOnClient(client -> find(screen(client.gui.screen()), id) != null);
     }
 
     static boolean expanded(ClientGameTestContext context, int module) {
-        return context.computeOnClient(client -> number(screen(client.screen), "selectedModule") == module);
+        return context.computeOnClient(client -> number(screen(client.gui.screen()), "selectedModule") == module);
     }
 
     static void assertModuleRows(ClientGameTestContext context, int... modules) {
@@ -147,7 +147,7 @@ final class GuiTestInput {
         for (int module : modules) {
             reveal(context, "module" + module);
             Bounds tile = context.computeOnClient(client -> {
-                DonutScreen screen = screen(client.screen);
+                DonutScreen screen = screen(client.gui.screen());
                 Bounds card = find(screen, "module" + module), toggle = find(screen, "enable" + module);
                 require(card != null && card.h == 78 && toggle != null, "Tile controls are inaccessible: " + module);
                 require(card.x >= number(screen, "CX") && toggle.x >= card.x + card.w
@@ -166,7 +166,7 @@ final class GuiTestInput {
     }
 
     static void assertScrolled(ClientGameTestContext context) {
-        context.runOnClient(client -> require(number(screen(client.screen), "detailScroll") > 0,
+        context.runOnClient(client -> require(number(screen(client.gui.screen()), "detailScroll") > 0,
                 "Lower settings did not scroll the inspector"));
     }
 
@@ -176,7 +176,7 @@ final class GuiTestInput {
 
     static void assertGlassReady(ClientGameTestContext context) {
         context.runOnClient(client -> {
-            var texture = (com.mojang.blaze3d.textures.GpuTexture) field(GlassPanel.class, "blurred");
+            var texture = (com.mojang.renderpearl.api.textures.GpuTexture) field(GlassPanel.class, "blurred");
             require(texture != null, "The ClickGUI did not prepare its frosted scene");
             require(texture.getWidth(0) == (client.getWindow().getWidth() + 1) / 2
                     && texture.getHeight(0) == (client.getWindow().getHeight() + 1) / 2,
@@ -192,7 +192,7 @@ final class GuiTestInput {
 
     static void assertContentClipped(ClientGameTestContext context) {
         context.runOnClient(client -> {
-            DonutScreen screen = screen(client.screen);
+            DonutScreen screen = screen(client.gui.screen());
             for (Object raw : hits(screen)) {
                 String id = (String) field(raw, "id");
                 boolean tile = id.matches("(?:module|enable)\\d+");
@@ -207,7 +207,7 @@ final class GuiTestInput {
 
     static void clickBelowContent(ClientGameTestContext context) {
         context.runOnClient(client -> {
-            DonutScreen screen = screen(client.screen);
+            DonutScreen screen = screen(client.gui.screen());
             clickLocal(screen, number(screen, "detailX") + number(screen, "detailW") / 2,
                     number(screen, "detailBottom") + 1, 0);
         });
@@ -223,8 +223,8 @@ final class GuiTestInput {
             if (!visible(context, "tab5")) click(context, "workspaceModules");
             String digits = owner.group(1) != null ? owner.group(1) : owner.group(2) != null ? owner.group(2) : owner.group(3);
             int module = Integer.parseInt(digits);
-            boolean selected = context.computeOnClient(client -> number(screen(client.screen), "selectedModule") == module
-                    && number(screen(client.screen), "previewModule") == module);
+            boolean selected = context.computeOnClient(client -> number(screen(client.gui.screen()), "selectedModule") == module
+                    && number(screen(client.gui.screen()), "previewModule") == module);
             if (!selected) click(context, "module" + module);
         }
         boolean inspector = owner.matches() || id.equals("particles") || id.equals("hud")
@@ -243,21 +243,21 @@ final class GuiTestInput {
 
     private static boolean fullyVisible(ClientGameTestContext context, String id) {
         return context.computeOnClient(client -> {
-            Bounds hit = find(screen(client.screen), id);
+            Bounds hit = find(screen(client.gui.screen()), id);
             return hit != null && (!id.matches("module\\d+") || hit.h == 78);
         });
     }
 
     private static void scroll(ClientGameTestContext context, double amount, boolean inspector) {
         double[] pos = context.computeOnClient(client -> {
-            DonutScreen screen = screen(client.screen);
+            DonutScreen screen = screen(client.gui.screen());
             double x = number(screen, inspector ? "detailX" : "CX") + number(screen, inspector ? "detailW" : "CW") / 2;
             double y = (number(screen, inspector ? "detailTop" : "TOP") + number(screen, inspector ? "detailBottom" : "BOTTOM")) / 2;
             return windowPosition(screen, x, y, client.getWindow().getGuiScale());
         });
         context.getInput().setCursorPos(pos[0], pos[1]);
         context.waitTick();
-        context.runOnClient(client -> screen(client.screen).mouseScrolled(
+        context.runOnClient(client -> screen(client.gui.screen()).mouseScrolled(
                 pos[0] / client.getWindow().getGuiScale(), pos[1] / client.getWindow().getGuiScale(), 0, amount));
     }
 

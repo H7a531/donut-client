@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -55,9 +55,9 @@ public final class SoundSettingsScreen extends Screen {
         buildRows();
         addRenderableWidget(Button.builder(Component.literal("Previous"),b->{if(page>0){page--;rebuildWidgets();}}).bounds(14,height-52,85,20).build());
         addRenderableWidget(Button.builder(Component.literal("Next"),b->{if((page+1)*perPage()<fields().size()){page++;rebuildWidgets();}}).bounds(103,height-52,85,20).build());
-        addRenderableWidget(Button.builder(Component.literal("Rules / areas"),b->minecraft.setScreen(new SoundRulesScreen(this,config,save))).bounds(width-230,height-52,105,20).build());
-        addRenderableWidget(Button.builder(Component.literal("Advanced JSON"),b->minecraft.setScreen(new SoundSettingsJsonScreen(this,config,save))).bounds(width-121,height-52,107,20).build());
-        addRenderableWidget(Button.builder(Component.literal("Preview / move"),b->minecraft.setScreen(new SoundAlertEditorScreen(this,config,save,false))).bounds(14,height-27,105,20).build());
+        addRenderableWidget(Button.builder(Component.literal("Rules / areas"),b->minecraft.gui.setScreen(new SoundRulesScreen(this,config,save))).bounds(width-230,height-52,105,20).build());
+        addRenderableWidget(Button.builder(Component.literal("Advanced JSON"),b->minecraft.gui.setScreen(new SoundSettingsJsonScreen(this,config,save))).bounds(width-121,height-52,107,20).build());
+        addRenderableWidget(Button.builder(Component.literal("Preview / move"),b->minecraft.gui.setScreen(new SoundAlertEditorScreen(this,config,save,false))).bounds(14,height-27,105,20).build());
         addRenderableWidget(Button.builder(Component.literal("Reset "+tab.toLowerCase(Locale.ROOT)),b->resetGroup()).bounds(123,height-27,120,20).build());
         addRenderableWidget(Button.builder(Component.literal("Done"),b->onClose()).bounds(width-99,height-27,85,20).build());
     }
@@ -98,12 +98,12 @@ public final class SoundSettingsScreen extends Screen {
         changed();rebuildWidgets();
     }
     static String label(String text){String spaced=text.replaceAll("([a-z])([A-Z])","$1 $2");return Character.toUpperCase(spaced.charAt(0))+spaced.substring(1);}
-    @Override public void render(GuiGraphics g,int mx,int my,float delta){
-        g.fill(0,0,width,height,0xF0101722);g.drawCenteredString(font,"Sound Detector - "+tab,width/2,12,0xFFF1F5FB);
-        for(Label l:labels)g.drawString(font,font.plainSubstrByWidth(l.text,width/2-30),l.x,l.y,0xFFCCD8E6,false);
-        g.drawString(font,font.plainSubstrByWidth(status,width-28),14,height-66,0xFF9FBCD3,false);
-        super.render(g,mx,my,delta);
+    @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
+        g.fill(0,0,width,height,0xF0101722);g.centeredText(font,"Sound Detector - "+tab,width/2,12,0xFFF1F5FB);
+        for(Label l:labels)g.text(font,font.plainSubstrByWidth(l.text,width/2-30),l.x,l.y,0xFFCCD8E6,false);
+        g.text(font,font.plainSubstrByWidth(status,width-28),14,height-66,0xFF9FBCD3,false);
+        super.extractRenderState(g,mx,my,delta);
     }
-    @Override public void onClose(){changed();minecraft.setScreen(parent);}
+    @Override public void onClose(){changed();minecraft.gui.setScreen(parent);}
     @Override public boolean isPauseScreen(){return false;}
 }

@@ -35,17 +35,17 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
-import org.lwjgl.glfw.GLFW;
+
 
 /** Real hotbar pixels, counts, offhand, GUI scaling and streaming controls. */
 public final class HotbarGameTest implements FabricClientGameTest {
-    private static final int MODULE = 9, TEST_KEY = GLFW.GLFW_KEY_F8;
+    private static final int MODULE = 9, TEST_KEY = InputConstants.KEY_F8;
     private static final int WIDTH = 1280, HEIGHT = 800;
 
     @Override public void runTest(ClientGameTestContext context) {
@@ -56,11 +56,11 @@ public final class HotbarGameTest implements FabricClientGameTest {
         Runnable save = () -> { saves.incrementAndGet(); store.save(config); };
         String originalBinding = context.computeOnClient(client -> ModuleKeybinds.mapping(MODULE).saveString());
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
-        boolean originalHideGui = context.computeOnClient(client -> client.options.hideGui);
+        boolean originalHideGui = context.computeOnClient(client -> client.gui.hud.isHidden());
         context.runOnClient(client -> {
             client.options.guiScale().set(1);
-            client.options.hideGui = false;
-            client.resizeDisplay();
+            if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
+            client.resizeGui();
         });
         context.getInput().resizeWindow(WIDTH, HEIGHT);
         try (var world = context.worldBuilder().create()) {
@@ -71,7 +71,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -20 64 -12 20 85 -8 minecraft:light_gray_concrete");
             world.getServer().runCommand("tp @a 0.5 65 0.5 180 0");
             context.waitTicks(5);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             context.waitFor(client -> client.player != null && client.player.onGround()
                     && Math.abs(client.player.getY() - 65) < .01);
             testSettings(context, config, store, save, saves);
@@ -87,8 +87,8 @@ public final class HotbarGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 ModuleKeybinds.setKey(client, MODULE, InputConstants.getKey(originalBinding));
                 client.options.guiScale().set(originalScale);
-                client.options.hideGui = originalHideGui;
-                client.resizeDisplay();
+                if (client.gui.hud.isHidden() != originalHideGui) client.gui.hud.toggle();
+                client.resizeGui();
             });
             try { Files.deleteIfExists(fixture); }
             catch (IOException error) { throw new AssertionError("Cannot remove the Hotbar configuration fixture", error); }
@@ -138,7 +138,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
         context.runOnClient(client -> require(ModuleKeybinds.mapping(MODULE).saveString().equals("key.keyboard.f8"),
                 "Hotbar did not capture its shortcut"));
         require(config.hotbar.enabled && saves.get() == beforeBinding, "Shortcut capture toggled or saved Hotbar settings");
-        context.runOnClient(client -> { client.options.guiScale().set(2); client.resizeDisplay(); });
+        context.runOnClient(client -> { client.options.guiScale().set(2); client.resizeGui(); });
         GuiTestInput.settle(context);
         setBlurSlider(context, 65);
         require(config.hotbar.blurPercent == 65 && store.load().hotbar.blurPercent == 65,
@@ -171,7 +171,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
         context.getInput().pressKey(open);
         context.waitForScreen(DonutScreen.class);
         GuiTestInput.settle(context);
-        ClientConfig config = context.computeOnClient(client -> (ClientConfig) field(client.screen, "config"));
+        ClientConfig config = context.computeOnClient(client -> (ClientConfig) field(client.gui.screen(), "config"));
         ConfigStore store = new ConfigStore(DonutConfigPaths.resolve(FabricLoader.getInstance().getConfigDir()).active());
         boolean enabled = config.hotbar.enabled, showHud = config.showHud, progress = config.progressBar.enabled;
         int originalBlurPercent = config.hotbar.blurPercent;
@@ -182,13 +182,13 @@ public final class HotbarGameTest implements FabricClientGameTest {
                 config.hotbar.blurPercent = 90;
                 config.showHud = false;
                 config.progressBar.enabled = false;
-                client.options.hideGui = false;
+                if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
             });
             for (int scale = 1; scale <= 2; scale++) {
                 int currentScale = scale;
                 context.runOnClient(client -> {
                     client.options.guiScale().set(currentScale);
-                    client.resizeDisplay();
+                    client.resizeGui();
                 });
                 context.waitTicks(4);
                 Path off = screenshot(context, "hotbar-scale" + scale + "-02-disabled");
@@ -196,7 +196,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
                 context.waitTicks(5);
                 require(config.hotbar.enabled && store.load().hotbar.enabled,
                         "The production shortcut did not enable and save Hotbar");
-                context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(TEST_KEY)));
+                context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(TEST_KEY)));
                 context.waitTicks(2);
                 require(config.hotbar.enabled, "A repeated held shortcut toggled Hotbar again");
                 context.getInput().releaseKey(TEST_KEY);
@@ -218,7 +218,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
                 testItemNames(context, config, server, scale);
             }
             testHeldItems(context, config, server);
-            context.runOnClient(client -> { config.hotbar.enabled = true; client.options.hideGui = true; });
+            context.runOnClient(client -> { config.hotbar.enabled = true; if (client.gui.hud.isHidden() != true) client.gui.hud.toggle(); });
             context.waitTicks(3);
             assertReleased(context);
             Path f1Enabled = screenshot(context, "hotbar-05-f1-enabled");
@@ -228,9 +228,9 @@ public final class HotbarGameTest implements FabricClientGameTest {
             require(changedPixels(read(f1Enabled), read(f1Disabled), 0, HEIGHT - 50, WIDTH, HEIGHT, false, 2) < 20,
                     "Hotbar produced pixels while the HUD was hidden with F1");
 
-            context.runOnClient(client -> { config.hotbar.enabled = true; client.options.hideGui = false; });
+            context.runOnClient(client -> { config.hotbar.enabled = true; if (client.gui.hud.isHidden() != false) client.gui.hud.toggle(); });
             context.setScreen(() -> new Screen(Component.literal("Hotbar overlay order")) {
-                @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+                @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                     graphics.fill(width / 2 - 100, height - 25, width / 2 + 100, height, 0xFFFF33CC);
                 }
                 @Override public boolean isPauseScreen() { return false; }
@@ -247,7 +247,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
                 config.hotbar.blurPercent = originalBlurPercent;
                 config.showHud = showHud;
                 config.progressBar.enabled = progress;
-                client.options.hideGui = false;
+                if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
                 store.save(config);
             });
         }
@@ -263,7 +263,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 client.options.guiScale().set(1);
                 client.options.setCameraType(CameraType.FIRST_PERSON);
-                client.resizeDisplay();
+                client.resizeGui();
                 config.hotbar.enabled = true;
                 config.hotbar.hideHeldItems = false;
                 config.hotbar.blurPercent = 140;
@@ -344,7 +344,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
                 config.hotbar.blurPercent = originalBlur;
                 client.options.guiScale().set(originalScale);
                 client.options.setCameraType(originalCamera);
-                client.resizeDisplay();
+                client.resizeGui();
             });
             context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
             context.waitTicks(55);
@@ -452,7 +452,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
         GuiTestInput.settle(context);
         GuiTestInput.reveal(context, "m9.blurAmount");
         context.runOnClient(client -> {
-            DonutScreen screen = (DonutScreen) client.screen;
+            DonutScreen screen = (DonutScreen) client.gui.screen();
             List<?> hits = (List<?>) field(screen, "hits");
             Object hit = hits.stream().filter(value -> field(value, "id").equals("m9.blurAmount"))
                     .findFirst().orElseThrow(() -> new AssertionError("Cannot find the rendered Hotbar blur slider"));
@@ -460,7 +460,7 @@ public final class HotbarGameTest implements FabricClientGameTest {
             double localY = number(hit, "y") + number(hit, "h") / 2;
             var event = new MouseButtonEvent(number(screen, "originX") + localX * number(screen, "scale"),
                     number(screen, "originY") + localY * number(screen, "scale"),
-                    new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+                    new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
             require(screen.mouseClicked(event, false), "The Hotbar blur slider did not consume its click");
             screen.mouseReleased(event);
         });
@@ -587,8 +587,8 @@ public final class HotbarGameTest implements FabricClientGameTest {
         // Inventory commands award recipes and advancements, and their fading notifications
         // otherwise change unrelated top-right/chat pixels between the blur comparisons.
         context.runOnClient(client -> {
-            client.getToastManager().clear();
-            client.gui.getChat().clearMessages(false);
+            client.gui.toastManager().clear();
+            client.gui.hud.getChat().clearMessages(false);
         });
         context.waitTick();
         return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(WIDTH, HEIGHT));

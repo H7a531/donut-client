@@ -22,13 +22,13 @@ import dev.donut.client.progress.CountdownDuration;
 import dev.donut.client.progress.ProgressTimers;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -194,13 +194,13 @@ public final class DonutScreen extends Screen {
         KeyMapping open = KeyMapping.get("key.donut.open_gui");
         if (lastFrame == 0 && open != null) {
             InputConstants.Key key = InputConstants.getKey(open.saveString());
-            if (key.getType() == InputConstants.Type.KEYSYM
-                    && InputConstants.isKeyDown(minecraft.getWindow(), key.getValue())) openingKey = key;
+            if (key.getType() == InputConstants.Type.KEYBOARD
+                    && InputConstants.isKeyDown(key.getValue())) openingKey = key;
         }
     }
 
     @Override
-    public void render(GuiGraphics g, int mx, int my, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
         if (layoutUiScale != config.clickGuiStyle.scale && dragging == null) init();
         if (tab != 2 && tab != 6) {
             detailW = Math.round(Math.min(350, W * .32f));
@@ -270,7 +270,7 @@ public final class DonutScreen extends Screen {
     }
 
     // Geometry, palette and motion are ported from Spectre's renderWorkspaceFrame.
-    private void drawFrame(GuiGraphics g) {
+    private void drawFrame(GuiGraphicsExtractor g) {
         for (int i = 8; i >= 1; i--) {
             float spread = 2.5f * fontScale * i;
             round(g, -spread, -spread + 4 * fontScale, W + spread * 2, H + spread * 2,
@@ -323,7 +323,7 @@ public final class DonutScreen extends Screen {
         dragging = null;
     }
 
-    private void drawCategories(GuiGraphics g) {
+    private void drawCategories(GuiGraphicsExtractor g) {
         surface(g, 12, 86, railW, H - 122, corner(9), alpha(config.clickGuiStyle.panelsColor, config.clickGuiStyle.panelsOpacity), 0.9f);
         text(g, font, "WORKSPACE", 26, 99, BRAND);
         category(g, "All modules", 128, 5);
@@ -344,7 +344,7 @@ public final class DonutScreen extends Screen {
         });
     }
 
-    private void category(GuiGraphics g, String label, int y, int target) {
+    private void category(GuiGraphicsExtractor g, String label, int y, int target) {
         boolean chosen = tab == target;
         double hover = animate("category" + target, chosen || inside(18, y, railW - 12, 38) ? 1 : 0);
         round(g, 18, y, railW - 12, 38, 8, alpha(LIME, hover * .08));
@@ -394,7 +394,7 @@ public final class DonutScreen extends Screen {
         };
     }
 
-    private void drawWorkspaceHeader(GuiGraphics g) {
+    private void drawWorkspaceHeader(GuiGraphicsExtractor g) {
         surface(g, bodyX + 4, 92, bodyW - 8, 110, corner(10), 0xFF252837, 0.78f);
         outline(g, bodyX + 4, 92, bodyW - 8, 110, corner(10), config.clickGuiStyle.liquidGlass ? 0x35FFF2D6 : 0xFF55492C);
         text(g, font, "YOUR MODULE DESK", bodyX + 20, 107, LIME);
@@ -422,7 +422,7 @@ public final class DonutScreen extends Screen {
         };
     }
 
-    private void drawOverview(GuiGraphics g) {
+    private void drawOverview(GuiGraphicsExtractor g) {
         int count = 0;
         for (int index = ModuleKeybinds.FIRST_MODULE; index < ModuleKeybinds.MODULE_LIMIT; index++) if (matches(index)) count++;
         contentHeight = ((count + columns - 1) / columns) * 92 + 10;
@@ -447,7 +447,7 @@ public final class DonutScreen extends Screen {
         endContent(g);
     }
 
-    private void moduleTile(GuiGraphics g, int index, int x, int y, int w) {
+    private void moduleTile(GuiGraphicsExtractor g, int index, int x, int y, int w) {
         boolean hovered = colorEditor == null && inside(x, y, w, 78) && mouseY >= TOP && mouseY < BOTTOM;
         if (hovered) hoveredModule = index;
         double hover = animate("tile" + index, hovered || selectedModule == index ? 1 : 0);
@@ -480,7 +480,7 @@ public final class DonutScreen extends Screen {
         keyboardFocus = null;
     }
 
-    private void drawDetails(GuiGraphics g) {
+    private void drawDetails(GuiGraphicsExtractor g) {
         int x = detailX, y = 88, w = detailW, h = H - 122;
         surface(g, x, y, w, h, corner(12), alpha(config.clickGuiStyle.panelsColor, config.clickGuiStyle.panelsOpacity), 0.93f);
         outline(g, x, y, w, h, corner(12), chromeBorder());
@@ -569,7 +569,7 @@ public final class DonutScreen extends Screen {
         return words.contains(query.toLowerCase(Locale.ROOT).trim());
     }
 
-    private void drawModuleSettings(GuiGraphics g, int index) {
+    private void drawModuleSettings(GuiGraphicsExtractor g, int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) drawTimeChangerSettings(g);
         else if (index == ModuleKeybinds.PLAYER_ESP) drawPlayerEspSettings(g);
         else if (index == ModuleKeybinds.AIM_ASSIST) drawAimAssistSettings(g);
@@ -592,7 +592,7 @@ public final class DonutScreen extends Screen {
         else if (index == 2) drawFreecamSettings(g, 0);
     }
 
-    private void help(GuiGraphics g, String value) {
+    private void help(GuiGraphicsExtractor g, String value) {
         settingsCursor += s(6);
         settingsCursor += WorkspacePaint.wrapped(g, font, value, rowX, settingsCursor, rowW, CONTROL_MUTED) + s(12);
     }
@@ -603,7 +603,7 @@ public final class DonutScreen extends Screen {
         detailScrollTarget = Math.clamp(detailScrollTarget, 0, max);
     }
 
-    private void beginRegion(GuiGraphics g, int x, int y, int w, int h) {
+    private void beginRegion(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.enableScissor(x, y, x + w, y + Math.max(0, h));
         collectingClip = true;
         clipLeft = x;
@@ -612,17 +612,17 @@ public final class DonutScreen extends Screen {
         clipBottom = y + Math.max(0, h);
     }
 
-    private void endRegion(GuiGraphics g) {
+    private void endRegion(GuiGraphicsExtractor g) {
         collectingClip = false;
         g.disableScissor();
     }
 
-    private void drawDetailScrollbar(GuiGraphics g) {
+    private void drawDetailScrollbar(GuiGraphicsExtractor g) {
         scrollbar(g, "detailScrollbar", detailX + detailW - 8, detailTop, detailBottom - detailTop,
                 detailContentHeight, detailScroll, value -> detailScroll = detailScrollTarget = value);
     }
 
-    private void scrollbar(GuiGraphics g, String id, int x, int y, int viewHeight, int total, double position, DoubleConsumer move) {
+    private void scrollbar(GuiGraphicsExtractor g, String id, int x, int y, int viewHeight, int total, double position, DoubleConsumer move) {
         int max = Math.max(0, total - viewHeight);
         if (max <= 0 || viewHeight <= 0) return;
         int thumbHeight = Math.max(s(22), viewHeight * viewHeight / total);
@@ -632,7 +632,7 @@ public final class DonutScreen extends Screen {
                 value -> move.accept(Math.clamp(value, 0, 1) * max), true);
     }
 
-    private void drawModeMenu(GuiGraphics g) {
+    private void drawModeMenu(GuiGraphicsExtractor g) {
         hits.clear();
         int rowH = s(32), h = rowH * 3;
         int y = Math.clamp(modeY, 82, H - 42 - h);
@@ -653,7 +653,7 @@ public final class DonutScreen extends Screen {
         }
     }
 
-    private void button(GuiGraphics g, String id, String label, int x, int y, int w, int h, Runnable action) {
+    private void button(GuiGraphicsExtractor g, String id, String label, int x, int y, int w, int h, Runnable action) {
         double hover = animate("button" + id, inside(x, y, w, h) ? 1 : 0);
         surface(g, x, y, w, h, s(7), blend(CONTROL, CONTROL_HOVER, hover), 0.78f);
         String shown = ellipsize(label, w - s(12));
@@ -661,7 +661,7 @@ public final class DonutScreen extends Screen {
         hit(id, x, y, w, h, action);
     }
 
-    private void drawHudWorkspace(GuiGraphics g) {
+    private void drawHudWorkspace(GuiGraphicsExtractor g) {
         detailW = Math.round(Math.min(360 * fontScale, .43f * W));
         detailX = W - detailW - 16;
         int previewW = W - detailW - 48, pad = s(20), h = H - 114;
@@ -693,7 +693,7 @@ public final class DonutScreen extends Screen {
         section(g, "Progress bar", 0);
         settingToggle(g, "hudProgress", "Show progress bar", 0, () -> config.progressBar.enabled, () -> config.progressBar.enabled = !config.progressBar.enabled);
         button(g, "hudMoveOverlay", "Edit position & size", rowX, settingsCursor, rowW, s(34), () -> {
-            flush(); minecraft.setScreen(new ProgressBarEditorScreen(this, config, save));
+            flush(); minecraft.gui.setScreen(new ProgressBarEditorScreen(this, config, save));
         });
         settingsCursor += s(48);
         help(g, "Drag the progress overlay in the editor to choose its position.");
@@ -702,7 +702,7 @@ public final class DonutScreen extends Screen {
         drawDetailScrollbar(g);
     }
 
-    private void surface(GuiGraphics g, float x, float y, float w, float h, float radius, int tint, float frost) {
+    private void surface(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int tint, float frost) {
         if (config.clickGuiStyle.liquidGlass) GlassPanel.draw(g, x, y, w, h, radius, withOpacity(tint), frost);
         else UiPaint.round(g, x, y, w, h, radius, tint);
     }
@@ -736,7 +736,7 @@ public final class DonutScreen extends Screen {
         };
     }
 
-    private void moduleIcon(GuiGraphics g, int index, int x, int y, int tint) {
+    private void moduleIcon(GuiGraphicsExtractor g, int index, int x, int y, int tint) {
         if (index == 14) {
             outline(g, x, y + 4, 18, 10, 5, tint);
             outline(g, x + 7, y + 7, 4, 4, 2, tint);
@@ -782,7 +782,7 @@ public final class DonutScreen extends Screen {
         }
     }
 
-    private void crystalIcon(GuiGraphics g, int x, int y, int tint) {
+    private void crystalIcon(GuiGraphicsExtractor g, int x, int y, int tint) {
         line(g, x + 8, y, x + 16, y + 8, tint);
         line(g, x + 16, y + 8, x + 8, y + 16, tint);
         line(g, x + 8, y + 16, x, y + 8, tint);
@@ -875,7 +875,7 @@ public final class DonutScreen extends Screen {
         } else if (index == 3) {
             if (AutoBuilderController.get().isRunning()) AutoBuilderController.get().pause();
             flush();
-            minecraft.setScreen(new AutoBuilderScreen(this, config, save));
+            minecraft.gui.setScreen(new AutoBuilderScreen(this, config, save));
         } else if (index == 2) {
             if (config.freecam.enabled || canUseFreecam()) config.freecam.enabled = !config.freecam.enabled;
         }
@@ -891,7 +891,7 @@ public final class DonutScreen extends Screen {
         return switch (index) { case 2 -> "Freecam"; case 4 -> "Base Finder"; case 5 -> "Fullbright"; case 6 -> "Fly"; case 7 -> "Progress Bar"; case 8 -> "Name Hider"; case 9 -> "Hotbar"; case 10 -> "Amethyst Scanner"; case 11 -> "Light Debug"; case 12 -> "Sound Detector"; case 13 -> "BlockESP"; case 14 -> "Staff Detector"; default -> "AutoBuilder"; };
     }
 
-    private void drawAimAssistSettings(GuiGraphics g) {
+    private void drawAimAssistSettings(GuiGraphicsExtractor g) {
         AimAssistSettings settings = config.aimAssist;
         section(g, "Targeting", 0);
         String mode = settings.targetMode == AimAssistSettings.TargetMode.FOV ? "FOV" : "Closest";
@@ -929,7 +929,7 @@ public final class DonutScreen extends Screen {
         }
     }
 
-    private void drawTriggerbotSettings(GuiGraphics g) {
+    private void drawTriggerbotSettings(GuiGraphicsExtractor g) {
         TriggerbotSettings settings = config.triggerbot;
         section(g, "Timing", 0);
         slider(g, "reaction", "Reaction delay", 0, () -> settings.reaction,
@@ -979,15 +979,15 @@ public final class DonutScreen extends Screen {
         }
     }
 
-    private void combatFriendsButton(GuiGraphics g) {
+    private void combatFriendsButton(GuiGraphicsExtractor g) {
         button(g, rowPrefix + "friends", "Edit combat friends", rowX, settingsCursor, rowW, s(34), () -> {
             flush();
-            minecraft.setScreen(new CrystalAuraFriendsScreen(this, config.crystalAura, save));
+            minecraft.gui.setScreen(new CrystalAuraFriendsScreen(this, config.crystalAura, save));
         });
         settingsCursor += s(40);
     }
 
-    private void drawAnchorMacroSettings(GuiGraphics g) {
+    private void drawAnchorMacroSettings(GuiGraphicsExtractor g) {
         AnchorMacroSettings settings = config.anchorMacro;
         boolean twoCycles = settings.mode == AnchorMacroSettings.Mode.DOUBLE;
         button(g, rowPrefix + "mode", "Mode · " + (twoCycles ? "Double" : "Single"), rowX, settingsCursor, rowW, s(34),
@@ -1040,7 +1040,7 @@ public final class DonutScreen extends Screen {
                 value -> settings.jitter = (int) value, 0, 3, 1, " ticks");
     }
 
-    private void drawAutoTotemSettings(GuiGraphics g) {
+    private void drawAutoTotemSettings(GuiGraphicsExtractor g) {
         AutoTotemSettings settings = config.autoTotem;
         boolean inventory = settings.mode == AutoTotemSettings.Mode.INVENTORY;
         String modeName = inventory ? "Inventory" : "Hotbar Swap";
@@ -1073,7 +1073,7 @@ public final class DonutScreen extends Screen {
                 value -> settings.jitter = (int) value, 0, 3, 1, " ticks");
     }
 
-    private void drawCrystalAuraSettings(GuiGraphics g) {
+    private void drawCrystalAuraSettings(GuiGraphicsExtractor g) {
         CrystalAuraSettings settings = config.crystalAura;
         help(g, "Hold Use Item with end crystals in hand and aim at obsidian, bedrock, or an existing crystal.");
 
@@ -1084,7 +1084,7 @@ public final class DonutScreen extends Screen {
                 value -> settings.breakDelay = (int) value, 0, 20, 1, " ticks");
     }
 
-    private void drawHotbarSettings(GuiGraphics g, int ignored) {
+    private void drawHotbarSettings(GuiGraphicsExtractor g, int ignored) {
         section(g, "Hotbar privacy", 0);
         settingToggle(g, "hideHeldItems", "Hide held items", 0,
                 () -> config.hotbar.hideHeldItems, () -> config.hotbar.hideHeldItems = !config.hotbar.hideHeldItems);
@@ -1096,7 +1096,7 @@ public final class DonutScreen extends Screen {
         help(g, "Blurs item names, hotbar items, counts and the offhand slot.");
     }
 
-    private void drawNameHiderSettings(GuiGraphics g, int ignored) {
+    private void drawNameHiderSettings(GuiGraphicsExtractor g, int ignored) {
         section(g, "Sidebar privacy", 0);
         settingToggle(g, "blurScoreboard", "Blur entire scoreboard", 0,
                 () -> config.nameHider.blurScoreboard, () -> config.nameHider.blurScoreboard = !config.nameHider.blurScoreboard);
@@ -1105,7 +1105,7 @@ public final class DonutScreen extends Screen {
         help(g, "Disable the module to restore the original scoreboard.");
     }
 
-    private void drawProgressBarSettings(GuiGraphics g, int ignored) {
+    private void drawProgressBarSettings(GuiGraphicsExtractor g, int ignored) {
         section(g, "Overlay style", 0);
         slider(g, "overlayScale", "Overlay size", 0, () -> config.progressBar.scale,
                 value -> config.progressBar.scale = value,
@@ -1130,7 +1130,7 @@ public final class DonutScreen extends Screen {
         help(g, "Select a milestone; select a marked one to undo it.");
         button(g, "m7.moveOverlay", "Move overlay", rowX, settingsCursor, rowW, s(32), () -> {
             flush();
-            minecraft.setScreen(new ProgressBarEditorScreen(this, config, save));
+            minecraft.gui.setScreen(new ProgressBarEditorScreen(this, config, save));
         });
         settingsCursor += s(42);
         button(g, "m7.resetProgress", "Reset progress", rowX, settingsCursor, rowW, s(32),
@@ -1138,7 +1138,7 @@ public final class DonutScreen extends Screen {
         settingsCursor += s(42);
     }
 
-    private void timerRow(GuiGraphics g, int stage, int ignored) {
+    private void timerRow(GuiGraphicsExtractor g, int stage, int ignored) {
         String[] names = {"Overworld", "Nether", "End"};
         boolean running = ProgressTimers.isRunning(config, stage);
         long remaining = ProgressTimers.remainingMillis(config, stage);
@@ -1193,7 +1193,7 @@ public final class DonutScreen extends Screen {
         replaceTimerDuration = false;
     }
 
-    private void basesFoundRow(GuiGraphics g, int ignored) {
+    private void basesFoundRow(GuiGraphicsExtractor g, int ignored) {
         int y = settingsCursor;
         text(g, font, "Bases found", rowX, y, CONTROL_TEXT);
         y += s(24);
@@ -1233,7 +1233,7 @@ public final class DonutScreen extends Screen {
         if (config.progressBar.basesFound != next) change(() -> config.progressBar.basesFound = next);
     }
 
-    private void drawFlySettings(GuiGraphics g, int ignored) {
+    private void drawFlySettings(GuiGraphicsExtractor g, int ignored) {
         section(g, "Vanilla flight", 0);
         help(g, "Vanilla flight");
         section(g, "Your controls", 0);
@@ -1244,17 +1244,17 @@ public final class DonutScreen extends Screen {
         help(g, "Server rules may restrict flight.");
     }
 
-    private void drawFullbrightSettings(GuiGraphics g, int ignored) {
+    private void drawFullbrightSettings(GuiGraphicsExtractor g, int ignored) {
         section(g, "Brightness", 0);
         controlHint(g, "Gamma", "1000", 0);
     }
 
-    private void soundButton(GuiGraphics g, String id, String label, Runnable action) {
+    private void soundButton(GuiGraphicsExtractor g, String id, String label, Runnable action) {
         button(g,"m12."+id,label,rowX,settingsCursor,rowW,s(32),action);
         settingsCursor+=s(40);
     }
 
-    private void drawSoundDetectorSettings(GuiGraphics g) {
+    private void drawSoundDetectorSettings(GuiGraphicsExtractor g) {
         var value=config.soundDetector;
         section(g,"Detection",0);
         soundButton(g,"preset","Preset: "+value.preset,()->change(()->{
@@ -1286,8 +1286,8 @@ public final class DonutScreen extends Screen {
         settingToggle(g,"menus","Show while in menus",0,()->value.showInMenus,()->value.showInMenus=!value.showInMenus);
         settingToggle(g,"respectHud","Respect global HUD toggle",0,()->value.respectHud,()->value.respectHud=!value.respectHud);
         section(g,"Preview and appearance",0);
-        soundButton(g,"previewWarning","Preview warning / move alert",()->{flush();minecraft.setScreen(new SoundAlertEditorScreen(this,config,save,false));});
-        soundButton(g,"previewCritical","Preview critical alert",()->{flush();minecraft.setScreen(new SoundAlertEditorScreen(this,config,save,true));});
+        soundButton(g,"previewWarning","Preview warning / move alert",()->{flush();minecraft.gui.setScreen(new SoundAlertEditorScreen(this,config,save,false));});
+        soundButton(g,"previewCritical","Preview critical alert",()->{flush();minecraft.gui.setScreen(new SoundAlertEditorScreen(this,config,save,true));});
         slider(g,"scale","Card scale",0,()->value.scale,next->value.scale=next,.5,2,.05,"%");
         slider(g,"opacity","Background opacity",0,()->value.opacity,next->value.opacity=next,.05,1,.01,"%");
         colorRow(g,"Warning accent",0,()->value.warningColor,next->value.warningColor=next);
@@ -1295,24 +1295,24 @@ public final class DonutScreen extends Screen {
         colorRow(g,"Card top",0,()->value.topColor,next->value.topColor=next);
         colorRow(g,"Card bottom",0,()->value.bottomColor,next->value.bottomColor=next);
         slider(g,"volume","Chime volume",0,()->value.volume,next->value.volume=next,0,1,.01,"%");
-        soundButton(g,"allSettings","All appearance, audio and behavior controls",()->{flush();minecraft.setScreen(new SoundSettingsScreen(this,config,save));});
+        soundButton(g,"allSettings","All appearance, audio and behavior controls",()->{flush();minecraft.gui.setScreen(new SoundSettingsScreen(this,config,save));});
         section(g,"Rules, history and profiles",0);
-        soundButton(g,"rules","Custom rules / expected areas",()->{flush();minecraft.setScreen(new SoundRulesScreen(this,config,save));});
-        soundButton(g,"history","Activity history and evidence",()->{flush();minecraft.setScreen(new SoundHistoryScreen(this,config));});
+        soundButton(g,"rules","Custom rules / expected areas",()->{flush();minecraft.gui.setScreen(new SoundRulesScreen(this,config,save));});
+        soundButton(g,"history","Activity history and evidence",()->{flush();minecraft.gui.setScreen(new SoundHistoryScreen(this,config));});
         soundButton(g,"mute","Mute notifications for 60 seconds",()->{var controller=dev.donut.client.sound.SoundDetectorController.get();if(controller!=null){controller.mute(60);soundStatus="Notifications muted for 60 seconds. Observation continues.";}});
         soundButton(g,"saveProfile","Save current server profile",()->{var controller=dev.donut.client.sound.SoundDetectorController.get();if(controller!=null){controller.saveProfile();save.run();soundStatus="Saved current server preferences.";}});
         soundButton(g,"loadProfile","Load current server profile",()->{var controller=dev.donut.client.sound.SoundDetectorController.get();if(controller!=null){boolean loaded=controller.loadProfile();save.run();soundStatus=loaded?"Loaded this server's saved preferences.":"No saved preferences for this server.";}});
         section(g,"Diagnostics",0);
         soundButton(g,"exportCatalog","Export full block / sound coverage",()->{var controller=dev.donut.client.sound.SoundDetectorController.get();if(controller!=null)try{soundStatus="Exported "+controller.exportCatalog().getFileName();}catch(Exception e){soundStatus="Export failed: "+e.getMessage();}});
-        soundButton(g,"advanced","Advanced preferences / import / export",()->{flush();minecraft.setScreen(new SoundSettingsJsonScreen(this,config,save));});
+        soundButton(g,"advanced","Advanced preferences / import / export",()->{flush();minecraft.gui.setScreen(new SoundSettingsJsonScreen(this,config,save));});
         help(g,soundStatus);
     }
 
-    private void drawStaffDetectorSettings(GuiGraphics g) {
+    private void drawStaffDetectorSettings(GuiGraphicsExtractor g) {
         var value = config.staffDetector;
         section(g, "Staff identity", 0);
         button(g, "m14.roster", "Staff list / evidence", rowX, settingsCursor, rowW, s(34), () -> {
-            flush(); minecraft.setScreen(new StaffRosterScreen(this, config, save));
+            flush(); minecraft.gui.setScreen(new StaffRosterScreen(this, config, save));
         });
         settingsCursor += s(44);
         help(g, "Add usernames or UUIDs for the current server. Usernames bind to UUIDs when observed.");
@@ -1347,14 +1347,14 @@ public final class DonutScreen extends Screen {
         }
     }
 
-    private void drawBlockEspSettings(GuiGraphics g) {
+    private void drawBlockEspSettings(GuiGraphicsExtractor g) {
         var value = config.blockEsp;
         section(g, "World seed", 0);
         button(g, "m13.seed", "Edit world seed", rowX, settingsCursor, rowW, s(34), () -> {
-            flush(); minecraft.setScreen(new BlockEspSeedScreen(this, config, save));
+            flush(); minecraft.gui.setScreen(new BlockEspSeedScreen(this, config, save));
         });
         settingsCursor += s(44);
-        help(g, value.seed + " | Vanilla Java 1.21.11");
+        help(g, value.seed + " | Vanilla Java 26.3");
         section(g, "Targets", 0);
         settingToggle(g, "emerald", "Deepslate emerald", 0, () -> value.emerald, () -> value.emerald = !value.emerald);
         colorRow(g, "Emerald color", 0, () -> value.emeraldColor, next -> value.emeraldColor = next);
@@ -1376,7 +1376,7 @@ public final class DonutScreen extends Screen {
         help(g, "Predicts original ore positions in the Overworld. Match the version that generated the chunks. Ores may already be mined; larger radii take longer.");
     }
 
-    private void drawPlayerEspSettings(GuiGraphics g) {
+    private void drawPlayerEspSettings(GuiGraphicsExtractor g) {
         var value = config.playerEsp;
         slider(g, "range", "Range", 0, () -> value.range, next -> value.range = (int) next,
                 PlayerEspSettings.MIN_RANGE, PlayerEspSettings.MAX_RANGE, 1, " blocks");
@@ -1386,7 +1386,7 @@ public final class DonutScreen extends Screen {
         slider(g, "opacity", "Opacity", 0, () -> value.opacity, next -> value.opacity = (int) next, 0, 255, 1, "");
     }
 
-    private void drawTimeChangerSettings(GuiGraphics g) {
+    private void drawTimeChangerSettings(GuiGraphicsExtractor g) {
         var value = config.timeChanger;
         slider(g, "time", "Local time", () -> value.time, next -> value.time = (int) next,
                 0, TimeChangerSettings.TICKS_PER_DAY - 1, 1, DonutScreen::timeOfDayLabel);
@@ -1410,7 +1410,7 @@ public final class DonutScreen extends Screen {
         return String.format(Locale.ROOT, "%02d:%02d", minuteOfDay / 60, minuteOfDay % 60);
     }
 
-    private void drawLightDebugSettings(GuiGraphics g) {
+    private void drawLightDebugSettings(GuiGraphicsExtractor g) {
         var value = config.lightDebug;
         section(g, "Underground light", 0);
         slider(g,"radius","Render radius",0,()->value.radius,next->value.radius=(int)next,1,16,1," chunks");
@@ -1421,7 +1421,7 @@ public final class DonutScreen extends Screen {
         help(g,"Spectre Light Debug: block light below Y 0, brighter than skylight. Denoise removes weak isolated light fields.");
     }
 
-    private void drawAmethystSettings(GuiGraphics g) {
+    private void drawAmethystSettings(GuiGraphicsExtractor g) {
         var value = config.amethyst;
         section(g, "Amethyst detection", 0);
         int y = settingsCursor, x = rowX + s(88), w = rowW - s(88);
@@ -1434,12 +1434,12 @@ public final class DonutScreen extends Screen {
         if(value.method.equals("ANBS+ Scan")) slider(g,"minCells","Min Cells",0,()->value.minCells,
                 next->value.minCells=(int)next,1,100,1,"");
         settingToggle(g,"tracer","Tracer",0,()->value.tracer,()->value.tracer=!value.tracer);
-        help(g,value.method.equals("Bypass") ? "Uses received chunk palettes to mark possible hidden geodes."
+        help(g,value.method.equals("Bypass") ? "Marks one received amethyst bud per matching chunk."
                 : value.method.equals("Light") ? "Looks for hidden-bud lighting beside amethyst blocks."
                 : "Finds the ANBS+ block-light signature in loaded chunks.");
     }
 
-    private void drawChunkFinderSettings(GuiGraphics g, int ignored) {
+    private void drawChunkFinderSettings(GuiGraphicsExtractor g, int ignored) {
         var s = config.chunkFinder;
         section(g, "Detection", 0);
         int y = settingsCursor, x = rowX + s(88), w = rowW - s(88);
@@ -1504,7 +1504,7 @@ public final class DonutScreen extends Screen {
         help(g, "Loaded objects and natural growth are clues, not proof of a base.");
     }
 
-    private void drawAutoBuilderSettings(GuiGraphics g, int ignored) {
+    private void drawAutoBuilderSettings(GuiGraphicsExtractor g, int ignored) {
         section(g, "Schematics", 0);
         help(g, ".litematic + .schem previews and automatic building");
         help(g, "Select a file, position it, then choose Start.");
@@ -1516,7 +1516,7 @@ public final class DonutScreen extends Screen {
     }
     private boolean canUseFreecam() { return minecraft.level != null && minecraft.player != null; }
 
-    private void freecamToggle(GuiGraphics g, String id, int x, int y) {
+    private void freecamToggle(GuiGraphicsExtractor g, String id, int x, int y) {
         if (!config.freecam.enabled && !canUseFreecam()) {
             round(g, x, y, 23, 12, 6, BORDER);
             round(g, x + 2, y + 2, 8, 8, 4, DIM);
@@ -1526,7 +1526,7 @@ public final class DonutScreen extends Screen {
     }
 
 
-    private void drawFreecamSettings(GuiGraphics g, int ignored) {
+    private void drawFreecamSettings(GuiGraphicsExtractor g, int ignored) {
         var value = config.freecam;
         section(g, "Movement", 0);
         slider(g, "freecamSpeed", "Camera speed", 0, () -> value.speed, v -> value.speed = v, .1, 5, .1, " blocks/tick");
@@ -1541,7 +1541,7 @@ public final class DonutScreen extends Screen {
 
     private String keyName(KeyMapping key) { return key.getTranslatedKeyMessage().getString(); }
 
-    private void keybindButton(GuiGraphics g, String id, int index, int x, int y, int w, int h) {
+    private void keybindButton(GuiGraphicsExtractor g, String id, int index, int x, int y, int w, int h) {
         KeyMapping mapping = ModuleKeybinds.mapping(index);
         if (mapping == null) return;
         boolean capturing = binding == index;
@@ -1570,7 +1570,7 @@ public final class DonutScreen extends Screen {
         return String.join(", ", names);
     }
 
-    private void drawFooter(GuiGraphics g) {
+    private void drawFooter(GuiGraphicsExtractor g) {
         text(g, font, "DONUT   /   YOUR WORKSPACE", 26, H - 25, DIM);
         if (tab == CONFIGS_TAB) return;
         int active = 0;
@@ -1590,7 +1590,7 @@ public final class DonutScreen extends Screen {
         return value + "...";
     }
 
-    private void controlHint(GuiGraphics g, String label, String keys, int ignored) {
+    private void controlHint(GuiGraphicsExtractor g, String label, String keys, int ignored) {
         int y = settingsCursor;
         text(g, font, label, rowX, y + s(10), CONTROL_TEXT);
         int labelW = WorkspacePaint.width(font, label);
@@ -1604,11 +1604,11 @@ public final class DonutScreen extends Screen {
         scrollTarget = Math.clamp(scrollTarget, 0, maxScroll);
     }
 
-    private void beginContent(GuiGraphics g) {
+    private void beginContent(GuiGraphicsExtractor g) {
         beginRegion(g, CX, TOP, CW, BOTTOM - TOP);
     }
 
-    private Clip pushClip(GuiGraphics g, int x, int y, int w, int h) {
+    private Clip pushClip(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         Clip previous = new Clip(clipLeft, clipRight, clipTop, clipBottom);
         clipLeft = Math.max(clipLeft, x);
         clipRight = Math.min(clipRight, x + w);
@@ -1618,7 +1618,7 @@ public final class DonutScreen extends Screen {
         return previous;
     }
 
-    private void popClip(GuiGraphics g, Clip previous) {
+    private void popClip(GuiGraphicsExtractor g, Clip previous) {
         g.disableScissor();
         clipLeft = previous.left;
         clipRight = previous.right;
@@ -1626,19 +1626,19 @@ public final class DonutScreen extends Screen {
         clipBottom = previous.bottom;
     }
 
-    private void endContent(GuiGraphics g) {
+    private void endContent(GuiGraphicsExtractor g) {
         endRegion(g);
         scrollbar(g, "scrollbar", CX + CW + 1, TOP, BOTTOM - TOP, contentHeight, scroll,
                 value -> scroll = scrollTarget = value);
     }
 
-    private void section(GuiGraphics g, String title, int ignored) {
+    private void section(GuiGraphicsExtractor g, String title, int ignored) {
         settingsCursor += s(16);
         smallText(g, font, title, rowX, settingsCursor, CONTROL_MUTED);
         settingsCursor += s(17);
     }
 
-    private void group(GuiGraphics g, String id, String title, int ignored, boolean open, Runnable action) {
+    private void group(GuiGraphicsExtractor g, String id, String title, int ignored, boolean open, Runnable action) {
         int y = settingsCursor;
         smallText(g, font, title, rowX, y + s(16), CONTROL_MUTED);
         text(g, font, open ? "-" : "+", rowX + rowW - s(14), y + s(12), CONTROL_MUTED);
@@ -1648,14 +1648,14 @@ public final class DonutScreen extends Screen {
 
 
 
-    private void slider(GuiGraphics g, String id, String label, int ignored, DoubleSupplier getter,
+    private void slider(GuiGraphicsExtractor g, String id, String label, int ignored, DoubleSupplier getter,
                         DoubleConsumer setter, double min, double max, double step, String unit) {
         slider(g, id, label, getter, setter, min, max, step,
                 value -> unit.equals("%") ? Math.round(value * (step < 1 ? 100 : 1)) + "%"
                         : step >= 1 ? Math.round(value) + unit : String.format(Locale.ROOT, "%.1f%s", value, unit));
     }
 
-    private void slider(GuiGraphics g, String id, String label, DoubleSupplier getter, DoubleConsumer setter,
+    private void slider(GuiGraphicsExtractor g, String id, String label, DoubleSupplier getter, DoubleConsumer setter,
                         double min, double max, double step, DoubleFunction<String> format) {
         int y = settingsCursor;
         double value = getter.getAsDouble();
@@ -1680,7 +1680,7 @@ public final class DonutScreen extends Screen {
         settingsCursor += s(64);
     }
 
-    private void settingToggle(GuiGraphics g, String id, String label, int ignored, BooleanSupplier value, Runnable action) {
+    private void settingToggle(GuiGraphicsExtractor g, String id, String label, int ignored, BooleanSupplier value, Runnable action) {
         int y = settingsCursor, x = rowX + rowW - s(40);
         double hover = animate("settingHover" + rowPrefix + id, inside(rowX, y, rowW, s(46)) ? 1 : 0);
         round(g, rowX - s(6), y, rowW + s(12), s(46), s(6), alpha(0xFFFFFF, .04 * hover));
@@ -1695,14 +1695,14 @@ public final class DonutScreen extends Screen {
         settingsCursor += s(46);
     }
 
-    private void toggle(GuiGraphics g, String id, int x, int y, boolean on, Runnable action) {
+    private void toggle(GuiGraphicsExtractor g, String id, int x, int y, boolean on, Runnable action) {
         double position = animate("toggle" + id, on ? 1 : 0);
         round(g, x, y, 23, 12, 6, blend(BORDER, config.accentColor, position));
         round(g, x + 2 + (float) (11 * position), y + 2, 8, 8, 4, blend(DIM, 0xFFFFFFFF, position));
         hit(id, x - 3, y - 4, 29, 20, action);
     }
 
-    private void colorRow(GuiGraphics g, String label, int ignored, IntSupplier getter, IntConsumer setter) {
+    private void colorRow(GuiGraphicsExtractor g, String label, int ignored, IntSupplier getter, IntConsumer setter) {
         int y = settingsCursor, x = rowX + rowW - s(44);
         text(g, font, ellipsize(label, rowW - s(60)), rowX, y + s(15), CONTROL_TEXT);
         round(g, x, y + s(11), s(44), s(24), s(7), alpha(getter.getAsInt(), 1));
@@ -1712,7 +1712,7 @@ public final class DonutScreen extends Screen {
         settingsCursor += s(46);
     }
 
-    private void drawAppearance(GuiGraphics g) {
+    private void drawAppearance(GuiGraphicsExtractor g) {
         var style = config.clickGuiStyle;
         detailW = Math.round(Math.min(360 * fontScale, .43f * W));
         detailX = W - detailW - 16;
@@ -1793,7 +1793,7 @@ public final class DonutScreen extends Screen {
         drawDetailScrollbar(g);
     }
 
-    private void drawColorEditor(GuiGraphics g) {
+    private void drawColorEditor(GuiGraphicsExtractor g) {
         // Modal hit testing replaces the underlying settings' controls.
         hits.clear();
         round(g, 0, 0, W, H, corner(18), 0xB0120D09);
@@ -1826,7 +1826,7 @@ public final class DonutScreen extends Screen {
         hit("colorDone", x + w - 111, y + 210, 93, 27, this::closeColor);
     }
 
-    private void colorChannel(GuiGraphics g, String label, int shift, int tint, int x, int y) {
+    private void colorChannel(GuiGraphicsExtractor g, String label, int shift, int tint, int x, int y) {
         int value = (colorEditor.getter.getAsInt() >> shift) & 255;
         text(g, font, label, x + 18, y, tint);
         right(g, font, Integer.toString(value), x + 298, y, MUTED);
@@ -1907,8 +1907,8 @@ public final class DonutScreen extends Screen {
             binding = -1;
             return true;
         }
-        boolean rightClick = event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT;
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT && !rightClick) return false;
+        boolean rightClick = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT && !rightClick) return false;
         commitBasesFound();
         if (!commitTimerDuration()) cancelTimerDuration();
         double x = (event.x() - originX) / scale, y = (event.y() - originY) / scale;
@@ -1988,8 +1988,8 @@ public final class DonutScreen extends Screen {
         if (tab == CONFIGS_TAB && profiles.keyPressed(event)) return true;
         if (binding >= 0) {
             capturedKey = pressed;
-            if (event.key() != GLFW.GLFW_KEY_ESCAPE) {
-                InputConstants.Key key = event.key() == GLFW.GLFW_KEY_DELETE || event.key() == GLFW.GLFW_KEY_BACKSPACE
+            if (event.key() != InputConstants.KEY_ESCAPE) {
+                InputConstants.Key key = event.key() == InputConstants.KEY_DELETE || event.key() == InputConstants.KEY_BACKSPACE
                         ? InputConstants.UNKNOWN : pressed;
                 ModuleKeybinds.setKey(minecraft, binding, key);
             }
@@ -1997,28 +1997,28 @@ public final class DonutScreen extends Screen {
             return true;
         }
         if (editingTimer >= 0) {
-            if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+            if (event.key() == InputConstants.KEY_ESCAPE) {
                 capturedKey = pressed;
                 cancelTimerDuration();
                 timerError = -1;
                 keyboardFocus = null;
                 return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
                 if (commitTimerDuration()) keyboardFocus = null;
                 return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_TAB) {
+            if (event.key() == InputConstants.KEY_TAB) {
                 if (!commitTimerDuration()) return true;
             } else {
-                if (event.key() == GLFW.GLFW_KEY_A && event.hasControlDown()) replaceTimerDuration = true;
-                else if (event.key() == GLFW.GLFW_KEY_V && event.hasControlDown()) {
+                if (event.key() == InputConstants.KEY_A && event.hasControlDown()) replaceTimerDuration = true;
+                else if (event.key() == InputConstants.KEY_V && event.hasControlDown()) {
                     String pasted = minecraft.keyboardHandler.getClipboard().trim();
                     if (pasted.matches("[0-9:]{1,8}")) {
                         String next = (replaceTimerDuration ? "" : timerDurationDraft) + pasted;
                         if (next.length() <= 8) { timerDurationDraft = next; replaceTimerDuration = false; timerError = -1; }
                     } else timerError = editingTimer;
-                } else if (event.key() == GLFW.GLFW_KEY_BACKSPACE || event.key() == GLFW.GLFW_KEY_DELETE) {
+                } else if (event.key() == InputConstants.KEY_BACKSPACE || event.key() == InputConstants.KEY_DELETE) {
                     timerDurationDraft = replaceTimerDuration ? "" : removeLastCharacter(timerDurationDraft);
                     replaceTimerDuration = false;
                     timerError = -1;
@@ -2027,22 +2027,22 @@ public final class DonutScreen extends Screen {
             }
         }
         if (basesFoundDraft != null) {
-            if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+            if (event.key() == InputConstants.KEY_ESCAPE) {
                 capturedKey = pressed;
                 basesFoundDraft = null;
                 replaceBasesFound = false;
                 keyboardFocus = null;
                 return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_KP_ENTER) {
+            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
                 commitBasesFound();
                 keyboardFocus = null;
                 return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_TAB) commitBasesFound();
+            if (event.key() == InputConstants.KEY_TAB) commitBasesFound();
             else {
-                if (event.key() == GLFW.GLFW_KEY_A && event.hasControlDown()) replaceBasesFound = true;
-                else if (event.key() == GLFW.GLFW_KEY_V && event.hasControlDown()) {
+                if (event.key() == InputConstants.KEY_A && event.hasControlDown()) replaceBasesFound = true;
+                else if (event.key() == InputConstants.KEY_V && event.hasControlDown()) {
                     String pasted = minecraft.keyboardHandler.getClipboard().trim();
                     if (pasted.matches("[0-9]+")) {
                         String next = (replaceBasesFound ? "" : basesFoundDraft) + pasted;
@@ -2051,7 +2051,7 @@ public final class DonutScreen extends Screen {
                         basesFoundDraft = next.length() > 18 ? Integer.toString(ProgressBarSettings.MAX_BASES_FOUND) : next;
                         replaceBasesFound = false;
                     }
-                } else if (event.key() == GLFW.GLFW_KEY_BACKSPACE || event.key() == GLFW.GLFW_KEY_DELETE) {
+                } else if (event.key() == InputConstants.KEY_BACKSPACE || event.key() == InputConstants.KEY_DELETE) {
                     basesFoundDraft = replaceBasesFound ? "" : removeLastCharacter(basesFoundDraft);
                     replaceBasesFound = false;
                 }
@@ -2063,7 +2063,7 @@ public final class DonutScreen extends Screen {
             onClose();
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
             if (scannerMethodMenu) { scannerMethodMenu = false; }
             else if (colorEditor != null) closeColor();
             else if (searchFocused) { searchFocused = false; query = ""; contentProgress = 0; }
@@ -2071,70 +2071,70 @@ public final class DonutScreen extends Screen {
             return true;
         }
         if (colorEditor == null && !scannerMethodMenu && tab != 2 && tab != 6 && tab != CONFIGS_TAB
-                && event.key() == GLFW.GLFW_KEY_F && event.hasControlDown()) {
+                && event.key() == InputConstants.KEY_F && event.hasControlDown()) {
             searchFocused = true;
             keyboardFocus = null;
             return true;
         }
         if (colorEditor != null && colorEditor.hexFocused) {
-            if (event.key() == GLFW.GLFW_KEY_V && event.hasControlDown()) {
+            if (event.key() == InputConstants.KEY_V && event.hasControlDown()) {
                 String pasted = minecraft.keyboardHandler.getClipboard().trim().replaceFirst("^#", "");
                 if (pasted.matches("(?i)[0-9a-f]{6}")) { colorEditor.set(Integer.parseInt(pasted, 16)); flush(); }
                 return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_C && event.hasControlDown()) {
+            if (event.key() == InputConstants.KEY_C && event.hasControlDown()) {
                 minecraft.keyboardHandler.setClipboard("#" + colorEditor.hex); return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_BACKSPACE) {
+            if (event.key() == InputConstants.KEY_BACKSPACE) {
                 colorEditor.hex = colorEditor.replaceHex ? "" : colorEditor.hex.substring(0, Math.max(0, colorEditor.hex.length() - 1));
                 colorEditor.replaceHex = false;
                 return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_ENTER) { closeColor(); return true; }
-            if (event.key() == GLFW.GLFW_KEY_A && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
+            if (event.key() == InputConstants.KEY_RETURN) { closeColor(); return true; }
+            if (event.key() == InputConstants.KEY_A && (event.modifiers() & InputConstants.MOD_CONTROL) != 0) {
                 colorEditor.replaceHex = true; return true;
             }
         }
         if (searchFocused) {
-            if (event.key() == GLFW.GLFW_KEY_V && event.hasControlDown()) {
+            if (event.key() == InputConstants.KEY_V && event.hasControlDown()) {
                 String pasted = minecraft.keyboardHandler.getClipboard().replaceAll("[\\p{Cntrl}]", "");
                 query = (query + pasted).substring(0, Math.min(64, query.length() + pasted.length())); contentProgress = 0; return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_BACKSPACE) { query = removeLastCharacter(query); contentProgress = 0; return true; }
-            if (event.key() == GLFW.GLFW_KEY_ENTER) { searchFocused = false; return true; }
-            if (event.key() == GLFW.GLFW_KEY_A && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) { query = ""; contentProgress = 0; return true; }
+            if (event.key() == InputConstants.KEY_BACKSPACE) { query = removeLastCharacter(query); contentProgress = 0; return true; }
+            if (event.key() == InputConstants.KEY_RETURN) { searchFocused = false; return true; }
+            if (event.key() == InputConstants.KEY_A && (event.modifiers() & InputConstants.MOD_CONTROL) != 0) { query = ""; contentProgress = 0; return true; }
         }
-        if (event.key() == GLFW.GLFW_KEY_TAB && !hits.isEmpty()) {
+        if (event.key() == InputConstants.KEY_TAB && !hits.isEmpty()) {
             int index = -1;
             for (int i = 0; i < hits.size(); i++) if (hits.get(i).id.equals(keyboardFocus)) index = i;
-            int direction = (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0 ? -1 : 1;
+            int direction = (event.modifiers() & InputConstants.MOD_SHIFT) != 0 ? -1 : 1;
             keyboardFocus = hits.get(Math.floorMod(index + direction, hits.size())).id;
             searchFocused = false;
             return true;
         }
-        if (keyboardFocus != null && (event.key() == GLFW.GLFW_KEY_ENTER || event.key() == GLFW.GLFW_KEY_SPACE)) {
+        if (keyboardFocus != null && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_SPACE)) {
             hits.stream().filter(h -> h.id.equals(keyboardFocus)).findFirst().ifPresent(h -> {
-                if (h.secondary != null && (event.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0) h.secondary.run();
+                if (h.secondary != null && (event.modifiers() & InputConstants.MOD_SHIFT) != 0) h.secondary.run();
                 else if (h.action != null) h.action.run();
             });
             // Enter/Space that opens capture is not itself the new binding on repeat.
             if (binding >= 0) capturedKey = pressed;
             return true;
         }
-        if (keyboardFocus != null && (event.key() == GLFW.GLFW_KEY_LEFT || event.key() == GLFW.GLFW_KEY_RIGHT)) {
+        if (keyboardFocus != null && (event.key() == InputConstants.KEY_LEFT || event.key() == InputConstants.KEY_RIGHT)) {
             hits.stream().filter(h -> h.id.equals(keyboardFocus)).findFirst().ifPresent(h -> {
-                if (h.nudge != null) h.nudge.accept(event.key() == GLFW.GLFW_KEY_RIGHT ? 1 : -1);
+                if (h.nudge != null) h.nudge.accept(event.key() == InputConstants.KEY_RIGHT ? 1 : -1);
             });
             return true;
         }
         if (colorEditor == null && !scannerMethodMenu && !searchFocused) {
-            if (event.key() == GLFW.GLFW_KEY_PAGE_DOWN || event.key() == GLFW.GLFW_KEY_PAGE_UP) {
-                if (selectedModule >= 0 || tab == 2 || tab == 6) detailScrollTarget = Math.clamp(detailScrollTarget + (event.key() == GLFW.GLFW_KEY_PAGE_DOWN ? s(170) : -s(170)), 0, Math.max(0, detailContentHeight - (detailBottom - detailTop)));
-                else scrollTarget = Math.clamp(scrollTarget + (event.key() == GLFW.GLFW_KEY_PAGE_DOWN ? 170 : -170), 0, Math.max(0, contentHeight - (BOTTOM - TOP)));
+            if (event.key() == InputConstants.KEY_PAGEDOWN || event.key() == InputConstants.KEY_PAGEUP) {
+                if (selectedModule >= 0 || tab == 2 || tab == 6) detailScrollTarget = Math.clamp(detailScrollTarget + (event.key() == InputConstants.KEY_PAGEDOWN ? s(170) : -s(170)), 0, Math.max(0, detailContentHeight - (detailBottom - detailTop)));
+                else scrollTarget = Math.clamp(scrollTarget + (event.key() == InputConstants.KEY_PAGEDOWN ? 170 : -170), 0, Math.max(0, contentHeight - (BOTTOM - TOP)));
                 keyboardFocus = null; return true;
             }
-            if (event.key() == GLFW.GLFW_KEY_HOME) { if (selectedModule >= 0 || tab == 2 || tab == 6) detailScrollTarget = 0; else scrollTarget = 0; return true; }
-            if (event.key() == GLFW.GLFW_KEY_END) { if (selectedModule >= 0 || tab == 2 || tab == 6) detailScrollTarget = Math.max(0, detailContentHeight - (detailBottom - detailTop)); else scrollTarget = Math.max(0, contentHeight - (BOTTOM - TOP)); return true; }
+            if (event.key() == InputConstants.KEY_HOME) { if (selectedModule >= 0 || tab == 2 || tab == 6) detailScrollTarget = 0; else scrollTarget = 0; return true; }
+            if (event.key() == InputConstants.KEY_END) { if (selectedModule >= 0 || tab == 2 || tab == 6) detailScrollTarget = Math.max(0, detailContentHeight - (detailBottom - detailTop)); else scrollTarget = Math.max(0, contentHeight - (BOTTOM - TOP)); return true; }
         }
         return false;
     }
@@ -2190,7 +2190,7 @@ public final class DonutScreen extends Screen {
     @Override
     public void tick() {
         // Complete removal during the input tick so cleanup cannot consume the next fresh key press.
-        if (closing && screenProgress == 0 && minecraft.screen == this) minecraft.setScreen(null);
+        if (closing && screenProgress == 0 && minecraft.gui.screen() == this) minecraft.gui.setScreen(null);
     }
 
     @Override

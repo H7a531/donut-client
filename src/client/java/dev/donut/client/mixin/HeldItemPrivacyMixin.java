@@ -1,36 +1,28 @@
 package dev.donut.client.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.donut.client.hotbar.HotbarBlur;
-import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.player.FirstPersonHandsAndItems;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Changes renderer inputs only; the inventory and item-use packets retain the real items. */
-@Mixin(ItemInHandRenderer.class)
+@Mixin(FirstPersonHandsAndItems.class)
 abstract class HeldItemPrivacyMixin {
-    @ModifyVariable(method = "renderArmWithItem", at = @At("HEAD"), argsOnly = true)
-    private ItemStack donut$emptyHand(ItemStack original) {
-        return HotbarBlur.hideHeldItems() ? ItemStack.EMPTY : original;
-    }
-
-    @ModifyExpressionValue(method = "renderHandsWithItems", at = @At(value = "FIELD", target =
-            "Lnet/minecraft/client/renderer/ItemInHandRenderer$HandRenderSelection;renderMainHand:Z"))
-    private boolean donut$showFist(boolean original) {
-        return HotbarBlur.hideHeldItems() || original;
-    }
-
-    @ModifyExpressionValue(method = "renderHandsWithItems", at = @At(value = "FIELD", target =
-            "Lnet/minecraft/client/renderer/ItemInHandRenderer$HandRenderSelection;renderOffHand:Z"))
-    private boolean donut$hideOffhand(boolean original) {
-        return !HotbarBlur.hideHeldItems() && original;
-    }
-
-    @ModifyExpressionValue(method = "renderArmWithItem", at = @At(value = "INVOKE", target =
-            "Lnet/minecraft/client/player/AbstractClientPlayer;isScoping()Z"))
-    private boolean donut$keepEmptyArmVisible(boolean original) {
-        return !HotbarBlur.hideHeldItems() && original;
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
+    private void donut$hideItems(LocalPlayer player, float partialTick,
+                                 FirstPersonHandsAndItemsRenderState state, CallbackInfo ci) {
+        if (!HotbarBlur.hideHeldItems()) return;
+        state.mainHandItem = ItemStack.EMPTY;
+        state.offHandItem = ItemStack.EMPTY;
+        state.mainHandRenderState.clear();
+        state.offHandRenderState.clear();
+        state.hasMainHandMapData = false;
+        state.hasOffHandMapData = false;
+        state.isScoping = false;
+        state.handRenderSelection = FirstPersonHandsAndItemsRenderState.HandRenderSelection.RENDER_MAIN_HAND_ONLY;
     }
 }

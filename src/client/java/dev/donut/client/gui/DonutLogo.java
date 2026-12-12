@@ -1,14 +1,14 @@
 package dev.donut.client.gui;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
@@ -26,7 +26,7 @@ final class DonutLogo {
 
     private DonutLogo() { }
 
-    static void draw(GuiGraphics g, float x, float y, float size, double motionSpeed) {
+    static void draw(GuiGraphicsExtractor g, float x, float y, float size, double motionSpeed) {
         if (size <= 0) return;
         double t = motionSpeed == 0 ? 0 : (System.nanoTime() - EPOCH) / 1_000_000_000.0 * motionSpeed;
         double angle = t * .7 - .38;
@@ -53,7 +53,7 @@ final class DonutLogo {
         // A soft contact shadow keeps the character visually anchored in the header.
         UiPaint.round(g, x + size * .2f, y + size * .89f, size * .6f, size * .06f,
                 size * .03f, UiPaint.alpha(0, .15));
-        g.guiRenderState.submitGuiElement(new Mesh(g, x, y, size, faces));
+        g.guiRenderState.addGuiElement(new Mesh(g, x, y, size, faces));
     }
 
     private static int shade(int color, Vec n, boolean glaze) {
@@ -154,7 +154,7 @@ final class DonutLogo {
         private final Matrix3x2fc pose;
         private final ScreenRectangle scissor, bounds;
         private final List<Projected> faces;
-        Mesh(GuiGraphics g, float x, float y, float size, List<Projected> faces) {
+        Mesh(GuiGraphicsExtractor g, float x, float y, float size, List<Projected> faces) {
             pose = new Matrix3x2f(g.pose());
             scissor = g.scissorStack.peek();
             ScreenRectangle rectangle = new ScreenRectangle((int) Math.floor(x), (int) Math.floor(y),

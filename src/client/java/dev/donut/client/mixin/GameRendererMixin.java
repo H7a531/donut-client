@@ -15,9 +15,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 abstract class GameRendererMixin {
-    @Inject(method = "renderLevel", at = @At("HEAD"))
-    private void donut$assistAim(DeltaTracker time, CallbackInfo ci) {
-        AimAssistController.renderFrame(time.getGameTimeDeltaPartialTick(false));
+    @Inject(method = "extract", at = @At("HEAD"))
+    private void donut$assistAim(DeltaTracker time, boolean renderLevel, CallbackInfo ci) {
+        if (renderLevel) AimAssistController.renderFrame(time.getGameTimeDeltaPartialTick(false));
     }
 
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
@@ -25,13 +25,4 @@ abstract class GameRendererMixin {
         if (FreecamController.enabled()) ci.cancel();
     }
 
-    @Inject(method = "pick", at = @At("HEAD"), cancellable = true)
-    private void donut$clearTarget(CallbackInfo ci) {
-        if (!FreecamController.enabled()) return;
-        var client = Minecraft.getInstance();
-        var pos = FreecamController.getInstance().position();
-        client.hitResult = BlockHitResult.miss(pos, Direction.DOWN, BlockPos.containing(pos));
-        client.crosshairPickEntity = null;
-        ci.cancel();
-    }
 }

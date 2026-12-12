@@ -1,7 +1,7 @@
 package dev.donut.client.gui;
 
 import dev.donut.client.config.CrystalAuraSettings;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -44,16 +44,16 @@ public final class CrystalAuraFriendsScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, width, height, 0xEE101722);
-        graphics.drawCenteredString(font, title, width / 2, height / 2 - 60, 0xFFF0F5FA);
-        graphics.drawCenteredString(font, "Scoreboard teammates are included automatically.",
+        graphics.centeredText(font, title, width / 2, height / 2 - 60, 0xFFF0F5FA);
+        graphics.centeredText(font, "Scoreboard teammates are included automatically.",
                 width / 2, height / 2 - 39, 0xFFB5C7D8);
-        super.render(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 
     @Override
-    public void onClose() { minecraft.setScreen(parent); }
+    public void onClose() { minecraft.gui.setScreen(parent); }
 
     @Override
     public boolean isPauseScreen() { return false; }

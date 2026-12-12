@@ -22,7 +22,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Streaming category, manual milestones, saved placement and actual shader-backed HUD pixels. */
 public final class ProgressBarGameTest implements FabricClientGameTest {
@@ -31,7 +31,7 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
         ClientConfig config = new ClientConfig();
         AtomicInteger saves = new AtomicInteger();
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
-        boolean originalHideGui = context.computeOnClient(client -> client.options.hideGui);
+        boolean originalHideGui = context.computeOnClient(client -> client.gui.hud.isHidden());
         Path fixture = context.computeOnClient(client -> client.gameDirectory.toPath()
                 .resolve("config/progress-bar-gametest.json"));
         ConfigStore store = new ConfigStore(fixture);
@@ -41,8 +41,8 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
         };
         context.runOnClient(client -> {
             client.options.guiScale().set(1);
-            client.options.hideGui = false;
-            client.resizeDisplay();
+            if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
+            client.resizeGui();
         });
         context.getInput().resizeWindow(1280, 800);
 
@@ -53,7 +53,7 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -12 64 -12 12 75 -8 minecraft:light_gray_concrete");
             world.getServer().runCommand("tp @a 0.5 65 0.5 180 0");
             context.waitTicks(5);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             context.waitFor(client -> client.player != null && client.player.onGround()
                     && Math.abs(client.player.getY() - 65) < .01);
             GuiTestInput.openAnimated(context, () -> new DonutScreen(config, save));
@@ -115,7 +115,7 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 var bounds = ProgressBarHud.layout(client.getWindow().getGuiScaledWidth(),
                         client.getWindow().getGuiScaledHeight(), config);
-                var screen = (ProgressBarEditorScreen) client.screen;
+                var screen = (ProgressBarEditorScreen) client.gui.screen();
                 double x = bounds.x() + bounds.width() / 2, y = bounds.y() + bounds.height() - 12 * bounds.scale();
                 var press = mouse(x, y);
                 require(screen.mouseClicked(press, false), "The counter footer did not begin dragging the complete overlay");
@@ -129,13 +129,13 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
                             && store.load().progressBar.y == config.progressBar.y,
                     "Dropping the overlay did not save its placement");
             screenshot(context, "progressbar-02-dragged-empty-editor");
-            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
             context.waitForScreen(DonutScreen.class);
             GuiTestInput.settle(context);
 
             context.runOnClient(client -> {
                 client.options.guiScale().set(2);
-                client.resizeDisplay();
+                client.resizeGui();
                 assertSizeRangeAndMovement(config);
                 assertLayout(config, 160, 60);
                 config.progressBar.x = 1;
@@ -153,8 +153,8 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             context.runOnClient(client -> {
                 client.options.guiScale().set(originalScale);
-                client.options.hideGui = originalHideGui;
-                client.resizeDisplay();
+                if (client.gui.hud.isHidden() != originalHideGui) client.gui.hud.toggle();
+                client.resizeGui();
             });
             try {
                 Files.deleteIfExists(fixture);
@@ -171,7 +171,7 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
         context.getInput().pressKey(open);
         context.waitForScreen(DonutScreen.class);
         GuiTestInput.settle(context);
-        ClientConfig production = context.computeOnClient(client -> config((DonutScreen) client.screen));
+        ClientConfig production = context.computeOnClient(client -> config((DonutScreen) client.gui.screen()));
         boolean enabled = production.progressBar.enabled, shiny = production.progressBar.shinyOutline;
         boolean showHud = production.showHud;
         int stages = production.progressBar.completedStages, basesFound = production.progressBar.basesFound;
@@ -192,8 +192,8 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
             context.setScreen(() -> null);
             context.runOnClient(client -> {
                 client.options.guiScale().set(1);
-                client.options.hideGui = false;
-                client.resizeDisplay();
+                if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
+                client.resizeGui();
                 production.showHud = false;
                 production.progressBar.enabled = false;
                 production.progressBar.x = .5;
@@ -220,14 +220,14 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
             require(changedPixels(bright, empty, renderedBounds.get()) > 150,
                     "The shiny and empty rectangle styles rendered the same pixels");
             assertCrosses(empty, renderedBounds.get(), 2);
-            context.runOnClient(client -> client.options.hideGui = true);
+            context.runOnClient(client -> { if (client.gui.hud.isHidden() != true) client.gui.hud.toggle(); });
             context.waitTicks(2);
             Path f1 = screenshot(context, "progressbar-07-production-f1-hidden");
             require(changedPixels(empty, f1, renderedBounds.get()) > 700,
                     "F1 did not hide the streaming overlay");
             var normalBounds = renderedBounds.get();
             context.runOnClient(client -> {
-                client.options.hideGui = false;
+                if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
                 production.progressBar.scale = 1.5;
                 renderedBounds.set(ProgressBarHud.layout(client.getWindow().getGuiScaledWidth(),
                         client.getWindow().getGuiScaledHeight(), production));
@@ -311,7 +311,7 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
                     production.progressBar.timers[index].remainingMillis = timerRemaining[index];
                     if (timerRunning[index]) ProgressTimers.start(production, index);
                 }
-                client.options.hideGui = false;
+                if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
             });
         }
     }
@@ -333,22 +333,22 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
                 "Typing HH:MM:SS durations did not save three independent stage timers");
         GuiTestInput.click(context, "m7.timerDuration0");
         GuiTestInput.type(context, "1:99:99");
-        context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
         GuiTestInput.settle(context);
         require(config.progressBar.timers[0].durationSeconds == 3600
                         && ProgressTimers.remainingMillis(config, 0) == 3_600_000,
                 "An invalid minutes/seconds duration replaced the existing timer");
-        context.getInput().holdKey(GLFW.GLFW_KEY_ESCAPE);
+        context.getInput().holdKey(InputConstants.KEY_ESCAPE);
         try {
             context.waitTicks(2);
             context.runOnClient(client -> {
-                require(client.screen instanceof DonutScreen, "Canceling an invalid duration closed the GUI");
-                client.screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0));
+                require(client.gui.screen() instanceof DonutScreen, "Canceling an invalid duration closed the GUI");
+                client.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
             });
             context.waitTicks(5);
-            require(context.computeOnClient(client -> client.screen instanceof DonutScreen),
+            require(context.computeOnClient(client -> client.gui.screen() instanceof DonutScreen),
                     "A held Escape repeat closed the GUI after canceling a timer duration");
-        } finally { context.getInput().releaseKey(GLFW.GLFW_KEY_ESCAPE); }
+        } finally { context.getInput().releaseKey(InputConstants.KEY_ESCAPE); }
         GuiTestInput.settle(context);
         GuiTestInput.click(context, "m7.timerStart0");
         long started = context.computeOnClient(client -> ProgressTimers.remainingMillis(config, 0));
@@ -395,7 +395,7 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
     private static void setTimerDuration(ClientGameTestContext context, int index, String duration) {
         GuiTestInput.click(context, "m7.timerDuration" + index);
         GuiTestInput.type(context, duration);
-        context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
         GuiTestInput.settle(context);
     }
 
@@ -428,21 +428,21 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
                 "The Bases Found minus control did not decrement and save the count");
         GuiTestInput.click(context, "m7.basesFound");
         GuiTestInput.type(context, "999");
-        context.getInput().holdKey(GLFW.GLFW_KEY_ESCAPE);
+        context.getInput().holdKey(InputConstants.KEY_ESCAPE);
         try {
             context.waitTicks(2);
             context.runOnClient(client -> {
-                require(client.screen instanceof DonutScreen, "Canceling the counter draft closed the module GUI");
-                require(client.screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0)),
+                require(client.gui.screen() instanceof DonutScreen, "Canceling the counter draft closed the module GUI");
+                require(client.gui.screen().keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0)),
                         "The GUI did not consume a held Escape repeat after canceling the counter draft");
             });
             context.waitTicks(5);
-            require(context.computeOnClient(client -> client.screen instanceof DonutScreen),
+            require(context.computeOnClient(client -> client.gui.screen() instanceof DonutScreen),
                     "A held Escape repeat closed the GUI after canceling the counter draft");
             require(config.progressBar.basesFound == 27 && store.load().progressBar.basesFound == 27,
                     "Canceling the counter draft changed its saved value");
         } finally {
-            context.getInput().releaseKey(GLFW.GLFW_KEY_ESCAPE);
+            context.getInput().releaseKey(InputConstants.KEY_ESCAPE);
         }
         GuiTestInput.settle(context);
         setBasesFound(context, "999999999999");
@@ -451,8 +451,8 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
         GuiTestInput.click(context, "m7.basesFoundPlus");
         require(config.progressBar.basesFound == 999_999, "Incrementing the maximum counter overflowed its limit");
         GuiTestInput.click(context, "m7.basesFound");
-        context.getInput().pressKey(GLFW.GLFW_KEY_BACKSPACE);
-        context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
         GuiTestInput.settle(context);
         require(config.progressBar.basesFound == 0 && store.load().progressBar.basesFound == 0,
                 "An empty Bases Found draft did not commit and save zero");
@@ -464,7 +464,7 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
     private static void setBasesFound(ClientGameTestContext context, String value) {
         GuiTestInput.click(context, "m7.basesFound");
         GuiTestInput.type(context, value);
-        context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        context.getInput().pressKey(InputConstants.KEY_RETURN);
         GuiTestInput.settle(context);
     }
 
@@ -568,7 +568,7 @@ public final class ProgressBarGameTest implements FabricClientGameTest {
     }
 
     private static MouseButtonEvent mouse(double x, double y) {
-        return new MouseButtonEvent(x, y, new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+        return new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
     }
 
     private static Path screenshot(ClientGameTestContext context, String name) {

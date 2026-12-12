@@ -128,8 +128,8 @@ public final class SoundDetectorController {
         }
     }
     private boolean visible(Minecraft mc) {
-        return mc.player != null && (mc.screen == null || settings.showInMenus)
-                && (!mc.options.hideGui || settings.showWhenHudHidden)
+        return mc.player != null && (mc.gui.screen() == null || settings.showInMenus)
+                && (!mc.gui.hud.isHidden() || settings.showWhenHudHidden)
                 && (!settings.respectHud || config.showHud || settings.showWhenHudHidden);
     }
     private void notify(Minecraft mc, SoundIncident incident, long now) {
@@ -142,7 +142,7 @@ public final class SoundDetectorController {
             cards.put(incident.id(), new Card(incident, previous == null ? now : previous.shown(), previous == null ? now + duration : previous.expires()));
             while (cards.size() > settings.maxCards) cards.remove(cards.keySet().iterator().next());
         }
-        if (outputs.chat() && visible) mc.gui.getChat().addMessage(Component.literal("[Sound Detector] " + description(incident)));
+        if (outputs.chat() && visible) mc.player.sendSystemMessage(Component.literal("[Sound Detector] " + description(incident)));
         if (outputs.chime() && (visible || settings.audioWhenHidden) && now - lastChime >= 2_000_000_000L) {
             lastChime = now;
             String soundId = incident.priority() == SoundIncident.Priority.CRITICAL ? settings.criticalSound : settings.sound;

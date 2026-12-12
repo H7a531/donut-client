@@ -52,7 +52,7 @@ public final class TriggerbotGameTest implements FabricClientGameTest {
 
         return server.computeOnServer(mc -> {
             var level = mc.overworld();
-            var cow = Objects.requireNonNull(EntityType.COW.create(level, EntitySpawnReason.COMMAND));
+            var cow = Objects.requireNonNull(net.minecraft.world.entity.EntityTypes.COW.create(level, EntitySpawnReason.COMMAND));
             cow.setPos(0.5, 65, 1.25);
             cow.setNoAi(true);
             cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
@@ -151,7 +151,7 @@ public final class TriggerbotGameTest implements FabricClientGameTest {
         TickSample sample = context.computeOnClient(client -> {
             boolean active = client.isWindowActive();
             boolean previousHold = client.options.keyAttack.isDown();
-            client.setWindowActive(true);
+            ((dev.donut.client.gametest.mixin.WindowFocusAccessor) (Object) client.getWindow()).donut$focus(true);
             client.options.keyAttack.setDown(held);
             try {
                 float before = client.player.getAttackStrengthScale(0.5F);
@@ -159,7 +159,7 @@ public final class TriggerbotGameTest implements FabricClientGameTest {
                 return new TickSample(before, client.player.getAttackStrengthScale(0.5F));
             } finally {
                 client.options.keyAttack.setDown(previousHold);
-                client.setWindowActive(active);
+                ((dev.donut.client.gametest.mixin.WindowFocusAccessor) (Object) client.getWindow()).donut$focus(active);
             }
         });
         context.waitTick();

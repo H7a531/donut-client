@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Aim at terrain, R rotates, Page Up/Down raises/lowers, Enter anchors. No world writes. */
 public final class BuilderPlacement {
@@ -22,16 +22,16 @@ public final class BuilderPlacement {
     public static void begin(Minecraft mc){
         if(mc.level==null||mc.player==null||AutoBuilderController.get().schematic()==null)return;
         AutoBuilderController.get().cancel();world=mc.level;placing=true;hasTarget=false;height=0;keys.clear();
-        AutoBuilderController.get().setPreviewVisible(true);mc.setScreen(null);
+        AutoBuilderController.get().setPreviewVisible(true);mc.gui.setScreen(null);
     }
     public static void stop(){placing=false;hasTarget=false;world=null;keys.clear();}
     /** Queue press events so a complete press/release between ticks is retained. */
     public static boolean key(Minecraft mc,int key,int action){
-        if(!placing||mc.screen!=null)return false;
-        if(key!=GLFW.GLFW_KEY_R&&key!=GLFW.GLFW_KEY_PAGE_UP&&key!=GLFW.GLFW_KEY_PAGE_DOWN&&key!=GLFW.GLFW_KEY_ENTER&&key!=GLFW.GLFW_KEY_ESCAPE)return false;
-        if(action==GLFW.GLFW_RELEASE)return false; // Let vanilla clear a mapping that was held before placement began.
-        if(action==GLFW.GLFW_PRESS){
-            if(key==GLFW.GLFW_KEY_ESCAPE){stop();AutoBuilderController.get().setPreviewVisible(false);}
+        if(!placing||mc.gui.screen()!=null)return false;
+        if(key!=InputConstants.KEY_R&&key!=InputConstants.KEY_PAGEUP&&key!=InputConstants.KEY_PAGEDOWN&&key!=InputConstants.KEY_RETURN&&key!=InputConstants.KEY_ESCAPE)return false;
+        if(action==InputConstants.RELEASE)return false; // Let vanilla clear a mapping that was held before placement began.
+        if(action==InputConstants.PRESS){
+            if(key==InputConstants.KEY_ESCAPE){stop();AutoBuilderController.get().setPreviewVisible(false);}
             else keys.add(key);
         }
         return true;
@@ -39,14 +39,14 @@ public final class BuilderPlacement {
     public static void tick(Minecraft mc){
         if(!placing)return;
         var builder=AutoBuilderController.get();
-        if(mc.level!=world||mc.player==null||mc.screen!=null||builder.schematic()==null){stop();return;}
+        if(mc.level!=world||mc.player==null||mc.gui.screen()!=null||builder.schematic()==null){stop();return;}
         var transform=builder.transform();int turns=transform.quarterTurns();
         boolean confirm=false;
         while(!keys.isEmpty())switch(keys.removeFirst()){
-            case GLFW.GLFW_KEY_R -> turns++;
-            case GLFW.GLFW_KEY_PAGE_UP -> height++;
-            case GLFW.GLFW_KEY_PAGE_DOWN -> height--;
-            case GLFW.GLFW_KEY_ENTER -> confirm=true;
+            case InputConstants.KEY_R -> turns++;
+            case InputConstants.KEY_PAGEUP -> height++;
+            case InputConstants.KEY_PAGEDOWN -> height--;
+            case InputConstants.KEY_RETURN -> confirm=true;
             default -> { }
         }
         height=Math.clamp(height,-256,256);

@@ -3,12 +3,12 @@
 // See docs/spectre-visual-port.md and resources/licenses/spectre-GPL-3.0.txt.
 package dev.donut.client.gui;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
@@ -27,7 +27,7 @@ final class SpectreMascotCanvas implements SpectreMascotRig.Canvas, GuiElementRe
     private float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
     private ScreenRectangle bounds;
 
-    SpectreMascotCanvas(GuiGraphics g, float x, float y, float scale, float alpha) {
+    SpectreMascotCanvas(GuiGraphicsExtractor g, float x, float y, float scale, float alpha) {
         pose = new Matrix3x2f(g.pose());
         scissor = g.scissorStack.peek();
         this.x = x;
@@ -105,14 +105,14 @@ final class SpectreMascotCanvas implements SpectreMascotRig.Canvas, GuiElementRe
         maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
     }
 
-    void submit(GuiGraphics g) {
+    void submit(GuiGraphicsExtractor g) {
         if (size == 0) return;
         int bx = (int) Math.floor(minX), by = (int) Math.floor(minY);
         bounds = new ScreenRectangle(bx, by, (int) Math.ceil(maxX) - bx,
                 (int) Math.ceil(maxY) - by).transformMaxBounds(pose);
         if (scissor != null) bounds = scissor.intersection(bounds);
         if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
-            g.guiRenderState.submitGuiElement(this);
+            g.guiRenderState.addGuiElement(this);
         }
     }
 

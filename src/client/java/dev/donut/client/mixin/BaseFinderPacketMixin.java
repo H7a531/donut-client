@@ -17,11 +17,11 @@ abstract class BaseFinderPacketMixin {
     private void donut$chunk(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
         ChunkFinderScanner.packetApplied(packet);
         AmethystScanner.packetApplied(packet);
-        ChunkFinderScanner.lightQueued(Minecraft.getInstance().level, packet.getX(), packet.getZ());
+        ChunkFinderScanner.lightQueued(Minecraft.getInstance().level, packet.x(), packet.z());
     }
     @Inject(method = "handleLightUpdatePacket", at = @At("RETURN"))
     private void donut$light(ClientboundLightUpdatePacket packet, CallbackInfo ci) {
-        ChunkFinderScanner.lightQueued(Minecraft.getInstance().level, packet.getX(), packet.getZ());
+        ChunkFinderScanner.lightQueued(Minecraft.getInstance().level, packet.x(), packet.z());
     }
     @Inject(method = "handleBlockUpdate", at = @At("RETURN"))
     private void donut$block(ClientboundBlockUpdatePacket packet, CallbackInfo ci) { ChunkFinderScanner.packetApplied(packet); AmethystScanner.packetApplied(packet); }

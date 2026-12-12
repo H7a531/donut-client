@@ -146,6 +146,6 @@ public final class SoundCatalog {
         Path parent = destination.toAbsolutePath().getParent();
         if (parent != null) Files.createDirectories(parent);
         Files.writeString(destination, new GsonBuilder().setPrettyPrinting().create().toJson(Map.of(
-                "gameVersion", "1.21.11", "blocks", coverage, "notes", "Material index is exhaustive for registered states; special routes and actual server delivery require fixture review.")), StandardCharsets.UTF_8);
+                "gameVersion", "26.3", "blocks", coverage, "notes", "Material index is exhaustive for registered states; special routes and actual server delivery require fixture review.")), StandardCharsets.UTF_8);
     }
 }

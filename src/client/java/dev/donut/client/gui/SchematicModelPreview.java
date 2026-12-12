@@ -1,12 +1,12 @@
 package dev.donut.client.gui;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.donut.client.autobuild.Schematic;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -61,7 +61,7 @@ final class SchematicModelPreview {
     void zoom(double scroll) { zoom = Math.clamp(zoom * Math.pow(1.12, scroll), .25, 5); }
     void reset() { yaw = Math.PI / 4; pitch = .48; zoom = 1; }
 
-    void render(GuiGraphics g, int x, int y, int width, int height) {
+    void render(GuiGraphicsExtractor g, int x, int y, int width, int height) {
         if (schematic == null || voxels.isEmpty()) return;
         BlockPos d = schematic.dimensions();
         double cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -92,7 +92,7 @@ final class SchematicModelPreview {
             }
         }
         faces.sort(Comparator.comparingDouble(Face::depth));
-        g.guiRenderState.submitGuiElement(new ModelMesh(g, x, y, width, height, faces));
+        g.guiRenderState.addGuiElement(new ModelMesh(g, x, y, width, height, faces));
     }
 
     private int shade(int rgb, double amount) {
@@ -106,7 +106,7 @@ final class SchematicModelPreview {
         private final Matrix3x2fc pose;
         private final ScreenRectangle scissor, bounds;
         private final List<Face> faces;
-        ModelMesh(GuiGraphics g, int x, int y, int width, int height, List<Face> faces) {
+        ModelMesh(GuiGraphicsExtractor g, int x, int y, int width, int height, List<Face> faces) {
             this.pose = new Matrix3x2f(g.pose());
             this.scissor = g.scissorStack.peek();
             ScreenRectangle transformed = new ScreenRectangle(x, y, width, height).transformMaxBounds(pose);

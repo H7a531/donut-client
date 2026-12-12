@@ -35,10 +35,10 @@ abstract class SoundDetectorPacketMixin {
     private void donut$stopSound(ClientboundStopSoundPacket packet, CallbackInfo ci) { SoundCapture.leavePacket(); SoundCapture.stop(packet); }
     @Inject(method = "handleForgetLevelChunk", at = @At("RETURN"))
     private void donut$soundForget(ClientboundForgetLevelChunkPacket packet, CallbackInfo ci) {
-        SoundCapture.forgetChunk(packet.pos().x, packet.pos().z);
+        SoundCapture.forgetChunk(packet.pos().x(), packet.pos().z());
     }
     @Inject(method = "handleLevelChunkWithLight", at = @At("RETURN"))
     private void donut$soundChunk(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
-        SoundCapture.forgetChunk(packet.getX(), packet.getZ());
+        SoundCapture.forgetChunk(packet.x(), packet.z());
     }
 }

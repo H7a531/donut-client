@@ -1,9 +1,9 @@
 package dev.donut.client.namehider;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.donut.client.render.GuiBlurRegion;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -35,7 +35,7 @@ public final class ScoreboardBlur {
         bottom = Math.max(bottom, Math.max(y1, y2));
     }
 
-    public static void mark(GuiGraphics graphics) {
+    public static void mark(GuiGraphicsExtractor graphics) {
         if (!NameHiderController.blurScoreboard() || right <= left || bottom <= top) return;
         region.setBounds(graphics, left, top, right - left, bottom - top);
         requested = region.isActive();
@@ -51,7 +51,7 @@ public final class ScoreboardBlur {
     public static void apply() {
         if (!requested) return;
         requested = false;
-        var scene = Minecraft.getInstance().getMainRenderTarget().getColorTextureView();
+        var scene = Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView();
         if (scene != null) region.apply(scene, 1.4f);
     }
 

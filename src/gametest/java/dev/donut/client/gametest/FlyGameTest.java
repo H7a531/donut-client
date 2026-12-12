@@ -27,12 +27,12 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+
 
 /** Exercises vanilla flight with the production module and an authoritative integrated server. */
 public final class FlyGameTest implements FabricClientGameTest {
     private static final int MODULE = 6;
-    private static final int TEST_KEY = GLFW.GLFW_KEY_F7;
+    private static final int TEST_KEY = InputConstants.KEY_F7;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -41,7 +41,7 @@ public final class FlyGameTest implements FabricClientGameTest {
         ConfigStore store = new ConfigStore(DonutConfigPaths.resolve(FabricLoader.getInstance().getConfigDir()).active());
         ClientConfig originalConfig = store.load();
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
-        boolean originalHideGui = context.computeOnClient(client -> client.options.hideGui);
+        boolean originalHideGui = context.computeOnClient(client -> client.gui.hud.isHidden());
         CameraType originalCamera = context.computeOnClient(client -> client.options.getCameraType());
         String originalModuleKey = context.computeOnClient(client -> ModuleKeybinds.mapping(MODULE).saveString());
         KeyMapping openGui = context.computeOnClient(client -> Arrays.stream(client.options.keyMappings)
@@ -49,12 +49,12 @@ public final class FlyGameTest implements FabricClientGameTest {
         String originalOpenKey = context.computeOnClient(client -> openGui.saveString());
         context.runOnClient(client -> {
             controller.disable();
-            openGui.setKey(InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_RIGHT_SHIFT));
+            openGui.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_RSHIFT));
             KeyMapping.resetMapping();
             client.options.guiScale().set(1);
-            client.options.hideGui = false;
+            if (client.gui.hud.isHidden() != false) client.gui.hud.toggle();
             client.options.setCameraType(CameraType.FIRST_PERSON);
-            client.resizeDisplay();
+            client.resizeGui();
         });
         context.getInput().resizeWindow(1280, 800);
 
@@ -67,7 +67,7 @@ public final class FlyGameTest implements FabricClientGameTest {
                 server.runCommand("spawnpoint @a 0 65 8");
                 server.runCommand("tp @a 0.5 65 8.5 180 0");
                 context.waitTicks(8);
-                world.getClientWorld().waitForChunksRender();
+                world.getConnection().waitForChunksRender();
                 context.waitFor(client -> client.player != null && client.player.onGround());
                 FlightAbilities survivalClient = clientAbilities(context);
                 FlightAbilities survivalServer = serverAbilities(server);
@@ -77,7 +77,7 @@ public final class FlyGameTest implements FabricClientGameTest {
                 ClientConfig[] screenConfig = new ClientConfig[1];
                 try {
                     openGui(context, openGui);
-                    screenConfig[0] = context.computeOnClient(client -> screenConfig((DonutScreen) client.screen));
+                    screenConfig[0] = context.computeOnClient(client -> screenConfig((DonutScreen) client.gui.screen()));
                     require(!GuiTestInput.visible(context, "module6"), "Fly appeared in the Visual category");
                     if (!store.load().showHud) {
                         GuiTestInput.clickWithFade(context, "tab6", "contentProgress");
@@ -100,7 +100,7 @@ public final class FlyGameTest implements FabricClientGameTest {
                     context.runOnClient(client -> {
                         KeyMapping mapping = ModuleKeybinds.mapping(MODULE);
                         require(mapping.getName().equals("key.donut.toggle_fly"), "Fly has the wrong Controls entry");
-                        require(mapping.saveString().equals(InputConstants.Type.KEYSYM.getOrCreate(TEST_KEY).getName()),
+                        require(mapping.saveString().equals(InputConstants.Type.KEYBOARD.getOrCreate(TEST_KEY).getName()),
                                 "The Fly card did not capture its shortcut");
                         require(!controller.isActive(), "Capturing the Fly shortcut activated flight");
                     });
@@ -126,7 +126,7 @@ public final class FlyGameTest implements FabricClientGameTest {
                     require(context.computeOnClient(client -> controller.isActive() && controller.settings().enabled)
                                     && !store.load().fly.enabled,
                             "The production Fly shortcut did not enable the module");
-                    context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(TEST_KEY)));
+                    context.runOnClient(client -> KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(TEST_KEY)));
                     context.waitTicks(2);
                     context.runOnClient(client -> require(controller.isActive(),
                             "A repeated held Fly shortcut toggled flight again"));
@@ -145,7 +145,7 @@ public final class FlyGameTest implements FabricClientGameTest {
                     require(clientMoved.distanceTo(serverMoved) < 1,
                             "The server rejected or corrected survival flight movement");
                     context.runOnClient(client -> require(client.getCameraEntity() == client.player
-                                    && !client.gameRenderer.getMainCamera().isDetached(),
+                                    && !client.gameRenderer.mainCamera().isDetached(),
                             "Fly detached the camera instead of moving the actual player"));
 
                     double beforeRise = context.computeOnClient(client -> client.player.getY());
@@ -273,10 +273,10 @@ public final class FlyGameTest implements FabricClientGameTest {
                 openGui.setKey(InputConstants.getKey(originalOpenKey));
                 KeyMapping.resetMapping();
                 client.options.guiScale().set(originalScale);
-                client.options.hideGui = originalHideGui;
+                if (client.gui.hud.isHidden() != originalHideGui) client.gui.hud.toggle();
                 client.options.setCameraType(originalCamera);
                 client.options.save();
-                client.resizeDisplay();
+                client.resizeGui();
             });
         }
     }

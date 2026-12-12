@@ -1,11 +1,11 @@
 # Donut Client
 
-Client-side Fabric mod for Minecraft Java **1.21.11**.
+Client-side Fabric mod for Minecraft Java **26.3**.
 
 ## Install
 
-- Install Fabric Loader and Fabric API 0.141.4 or newer for Minecraft 1.21.11.
-- Put `donut-client-4.0.jar` in your Minecraft `mods` folder. [Download 4.0](https://github.com/Raindots/donut-client/releases/tag/v4.0)
+- Install Fabric Loader 0.20.1 or newer and Fabric API 0.169.0+26.3 or newer for Minecraft 26.3.
+- Put `donut-client-4.0+mc26.3.jar` in your Minecraft `mods` folder.
 - Press **Right Shift** to open the menu. Select a module to edit its settings and keybind.
 
 ## Features
@@ -28,7 +28,7 @@ Client-side Fabric mod for Minecraft Java **1.21.11**.
 
 ## Build and credits
 
-- Build with JDK 21 using `./gradlew build`. Find the JAR in `build/libs/`.
+- Build with JDK 25 using `./gradlew build`. Find the JAR in `build/libs/`.
 - Original code by Donut Client contributors. [MIT notice](LICENSE)
 - Spectre by 4ldenz. Adapted components use GPL-3.0-only. [Attribution and bundled notices](src/main/resources/licenses/)
 - Geist and Inter fonts (SIL OFL 1.1) and Name Hider (CC0 1.0). [Geist and Name Hider notices](src/main/resources/licenses/) · [Inter notice](src/main/resources/assets/donut/font/ofl.txt)

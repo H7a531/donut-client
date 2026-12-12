@@ -10,7 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Spectre's connected, width-sorted module rows bound to Donut's active modules. */
 public final class ModuleArrayList {
@@ -29,7 +29,7 @@ public final class ModuleArrayList {
         rows = List.of();
     }
 
-    public static void render(GuiGraphics g, Font font, int ignored, ClientConfig config, boolean freecamActive) {
+    public static void render(GuiGraphicsExtractor g, Font font, int ignored, ClientConfig config, boolean freecamActive) {
         if (!config.showHud) { reset(); return; }
         Minecraft client = Minecraft.getInstance();
         float guiScale = client.getWindow().getGuiScale();
@@ -87,7 +87,7 @@ public final class ModuleArrayList {
         }
     }
 
-    private static void drawBackground(GuiGraphics g, List<Step> steps, float radius, float s) {
+    private static void drawBackground(GuiGraphicsExtractor g, List<Step> steps, float radius, float s) {
         for (int k = 3; k >= 1; k--) {
             float spread = k * Math.max(1, s);
             for (int i = 0; i < steps.size(); i++) {
@@ -119,7 +119,7 @@ public final class ModuleArrayList {
         return mask;
     }
 
-    private static void fillet(GuiGraphics g, float px, float py, int dx, int dy, float r, int color) {
+    private static void fillet(GuiGraphicsExtractor g, float px, float py, int dx, int dy, float r, int color) {
         if (r < 1) return;
         float cx = px + dx * r, cy = py + dy * r;
         double a0 = dx < 0 ? 0 : Math.PI;

@@ -23,7 +23,7 @@ import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+
 
 /** Received palettes and light, all source modes, detail limit, tracer and real shortcut wiring. */
 public final class AmethystGameTest implements FabricClientGameTest {
@@ -34,7 +34,7 @@ public final class AmethystGameTest implements FabricClientGameTest {
         int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
         String originalKey = context.computeOnClient(client -> ModuleKeybinds.mapping(10).saveString());
         var renderer = context.computeOnClient(client -> {
-            client.options.guiScale().set(1); client.resizeDisplay();
+            client.options.guiScale().set(1); client.resizeGui();
             var result = new HighlightRenderer(config,null,scanner);
             result.register();
             ClientTickEvents.END_CLIENT_TICK.register(mc -> { if(active.get()) scanner.tick(mc); });
@@ -53,13 +53,13 @@ public final class AmethystGameTest implements FabricClientGameTest {
             server.runCommand("setblock 18 -50 10 minecraft:medium_amethyst_bud[facing=up]");
             server.runCommand("setblock 5 -50 8 minecraft:amethyst_block");
             context.waitTicks(5);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             context.waitFor(client -> client.player.onGround() && Math.abs(client.player.getY()+58)<.01);
             require(scanner.snapshot().isEmpty(),"Disabled amethyst scanner produced markers");
             context.runOnClient(client -> config.amethyst.enabled=true);
             context.waitFor(client -> scanner.snapshot().size()==2);
-            context.runOnClient(client -> require(scanner.snapshot().stream().map(pos->ChunkPos.asLong(pos.getX()>>4,pos.getZ()>>4)).distinct().count()==2,
-                    "Bypass did not emit one palette marker per matching chunk"));
+            context.runOnClient(client -> require(scanner.snapshot().stream().map(pos->ChunkPos.pack(pos.getX()>>4,pos.getZ()>>4)).distinct().count()==2,
+                    "Bypass did not emit one observed bud per matching chunk"));
             aim(context,Vec3.atCenterOf(scanner.snapshot().getFirst()));
             Path without=screenshot(context,"amethyst-01-palette-bypass");
             context.runOnClient(client -> config.amethyst.tracer=true);
@@ -75,23 +75,22 @@ public final class AmethystGameTest implements FabricClientGameTest {
                 require(changed>30,"Tracer setting did not add rendered lines");
             } catch(Exception error) { throw new AssertionError(error); }
             context.runOnClient(client -> { config.amethyst.tracer=false; config.amethyst.method="Light"; });
-            light(server,5,false);
-            context.waitFor(client -> scanner.snapshot().contains(new BlockPos(4,-50,8)));
-            require(scanner.snapshot().size()==1,"Light method included an unrelated non-maximum cell");
-            screenshot(context,"amethyst-03-hidden-bud-light");
+            context.waitFor(client -> scanner.snapshot().contains(new BlockPos(3,-50,10))
+                    && scanner.snapshot().contains(new BlockPos(18,-50,10)));
+            require(scanner.snapshot().size()==2,"Light mode marked a location without a received bud");
+            screenshot(context,"amethyst-03-received-bud-light");
             context.runOnClient(client -> config.amethyst.method="ANBS+ Scan");
-            light(server,4,false);
-            // The solid amethyst block at (5,-50,8) excludes one of the 18 air-edge cells.
-            context.waitFor(client -> scanner.snapshot().size()==17);
-            screenshot(context,"amethyst-04-anbs");
-            context.runOnClient(client -> config.amethyst.minCells=18);
+            server.runCommand("fill 1 -51 1 14 -51 1 minecraft:amethyst_block");
+            server.runCommand("fill 1 -50 1 14 -50 1 minecraft:medium_amethyst_bud[facing=up]");
+            context.waitFor(client -> scanner.snapshot().size()==15);
+            screenshot(context,"amethyst-04-grouped-buds");
+            context.runOnClient(client -> config.amethyst.minCells=16);
             context.waitFor(client -> scanner.snapshot().isEmpty());
             context.runOnClient(client -> config.amethyst.minCells=12);
-            context.waitFor(client -> scanner.snapshot().size()==17);
-            light(server,4,true);
-            context.waitFor(client -> scanner.snapshot().size()==200);
-            light(server,0,false);
+            context.waitFor(client -> scanner.snapshot().size()==15);
+            server.runCommand("fill 0 -50 0 15 -50 15 minecraft:stone");
             context.waitFor(client -> scanner.snapshot().isEmpty());
+            server.runCommand("setblock 3 -50 10 minecraft:small_amethyst_bud[facing=up]");
             context.runOnClient(client -> config.amethyst.enabled=false);
             context.waitTicks(2);
             require(scanner.snapshot().isEmpty(),"Disable retained amethyst findings");
@@ -107,7 +106,7 @@ public final class AmethystGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 config.amethyst.enabled=false; scanner.clear(); renderer.close();
                 ModuleKeybinds.setKey(client,10,InputConstants.getKey(originalKey));
-                client.options.guiScale().set(originalScale); client.resizeDisplay();
+                client.options.guiScale().set(originalScale); client.resizeGui();
             });
         }
     }
@@ -134,17 +133,17 @@ public final class AmethystGameTest implements FabricClientGameTest {
             require(store.load().amethyst.favorite && store.load().amethyst.tracer,"Amethyst preferences did not save");
             GuiTestInput.clickWithFade(context,"tab1","contentProgress");
             require(GuiTestInput.visible(context,"module10"),"Amethyst missing from Favorites");
-            GuiTestInput.click(context,"keybind10"); context.getInput().pressKey(GLFW.GLFW_KEY_F10);
+            GuiTestInput.click(context,"keybind10"); context.getInput().pressKey(InputConstants.KEY_F10);
             screenshot(context,"amethyst-05-settings");
             GuiTestInput.closeAnimated(context);
             context.runOnClient(client -> config.amethyst.enabled=false);
             var productionStore=new ConfigStore(DonutConfigPaths.resolve(FabricLoader.getInstance().getConfigDir()).active());
             boolean before=productionStore.load().amethyst.enabled;
-            context.getInput().pressKey(GLFW.GLFW_KEY_F10);
+            context.getInput().pressKey(InputConstants.KEY_F10);
             context.waitTicks(5);
             require(productionStore.load().amethyst.enabled!=before,"Amethyst production shortcut did not activate");
             screenshot(context,"amethyst-06-production-hud");
-            context.getInput().pressKey(GLFW.GLFW_KEY_F10);
+            context.getInput().pressKey(InputConstants.KEY_F10);
             context.waitTicks(3);
             require(productionStore.load().amethyst.enabled==before,"Amethyst production shortcut did not restore state");
         } finally {
@@ -153,22 +152,6 @@ public final class AmethystGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void light(TestServerContext server,int strength,boolean dense) {
-        server.runOnServer(mc -> {
-            var engine=mc.overworld().getChunkSource().getLightEngine();
-            var packet=new ClientboundLightUpdatePacket(new ChunkPos(0,0),engine,null,null);
-            var data=packet.getLightData();
-            data.getBlockYMask().clear(); data.getEmptyBlockYMask().clear(); data.getBlockUpdates().clear();
-            int section=-4-engine.getMinLightSection();
-            if(strength>0) {
-                var layer=new DataLayer();
-                if(dense) for(int x:new int[]{2,5,8,11,14})for(int z:new int[]{2,5,8,11,14})for(int y:new int[]{-56,-53,-50})layer.set(x,y&15,z,strength);
-                else for(int x:strength==5?new int[]{4}:new int[]{4,8,12})layer.set(x,-50&15,8,strength);
-                data.getBlockYMask().set(section);data.getBlockUpdates().add(layer.getData());
-            } else data.getEmptyBlockYMask().set(section);
-            mc.getPlayerList().getPlayers().getFirst().connection.send(packet);
-        });
-    }
     private static void aim(ClientGameTestContext context,Vec3 target) {
         context.runOnClient(client -> {
             Vec3 d=target.subtract(client.player.getEyePosition());
@@ -178,7 +161,7 @@ public final class AmethystGameTest implements FabricClientGameTest {
         context.waitTicks(4);
     }
     private static Path screenshot(ClientGameTestContext context,String name) {
-        context.runOnClient(client->{client.gui.getChat().clearMessages(false);client.getToastManager().clear();});
+        context.runOnClient(client->{client.gui.hud.getChat().clearMessages(false);client.gui.toastManager().clear();});
         context.waitTick();
         return context.takeScreenshot(TestScreenshotOptions.of(name).withSize(1280,800));
     }

@@ -49,7 +49,7 @@ public final class TimeChanger {
                 || !(level instanceof ClientLevel clientLevel) || position == null) return null;
         Minecraft client = Minecraft.getInstance();
         var dimension = level.dimensionType();
-        if (client.level != level || client.gameRenderer.getMainCamera().attributeProbe() != probe
+        if (client.level != level || client.gameRenderer.mainCamera().attributeProbe() != probe
                 || dimension.hasFixedTime() || dimension.skybox() != DimensionType.Skybox.OVERWORLD) return null;
 
         return instance.environment(clientLevel).getValue(attribute, position, biomes);
@@ -57,7 +57,7 @@ public final class TimeChanger {
 
     private EnvironmentAttributeSystem environment(ClientLevel level) {
         long nextGameTime = level.getGameTime();
-        long dayTime = level.getDayTime();
+        long dayTime = level.getDefaultClockTime();
         long nextVisualDayTime = dayTime - Math.floorMod(dayTime, TimeChangerSettings.TICKS_PER_DAY)
                 + config.timeChanger.time;
         if (level != world) {

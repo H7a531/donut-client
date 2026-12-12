@@ -1,14 +1,14 @@
 package dev.donut.client.mixin;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.vertex.VertexFormat;
 import dev.donut.client.gui.GlassPanel;
 import dev.donut.client.hotbar.HotbarBlur;
 import dev.donut.client.namehider.ScoreboardBlur;
 import net.minecraft.client.gui.render.GuiRenderer;
-import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -23,21 +23,19 @@ import java.util.function.Supplier;
 
 @Mixin(GuiRenderer.class)
 abstract class GuiRendererMixin {
-    @Shadow @Final private List<?> meshesToDraw;
+    @Shadow @Final private List<?> draws;
 
     @Unique private int donut$hotbarDrawIndex = -1;
     @Unique private int donut$itemNameDrawIndex = -1;
     @Unique private int donut$scoreboardDrawIndex = -1;
 
     @Shadow
-    private void executeDrawRange(Supplier<String> name, RenderTarget target, GpuBufferSlice fog,
-                                  GpuBufferSlice transforms, GpuBuffer indices,
-                                  VertexFormat.IndexType indexType, int start, int end) {
+    private void executeDrawRange(Supplier<String> name, RenderTarget target, GpuBufferSlice transforms, int start, int end) {
         throw new AssertionError();
     }
 
     @Inject(method = "render", at = @At("HEAD"))
-    private void donut$prepareGlass(GpuBufferSlice fog, CallbackInfo ci) {
+    private void donut$prepareGlass(CallbackInfo ci) {
         donut$hotbarDrawIndex = -1;
         donut$itemNameDrawIndex = -1;
         donut$scoreboardDrawIndex = -1;
@@ -51,24 +49,23 @@ abstract class GuiRendererMixin {
         if (state.pipeline() == HotbarBlur.markerPipeline()) {
             // Changing to the marker pipeline flushes the preceding HUD element's last mesh.
             // The pending marker mesh becomes the next draw at this index.
-            donut$hotbarDrawIndex = meshesToDraw.size();
+            donut$hotbarDrawIndex = draws.size() - 1;
         } else if (state.pipeline() == HotbarBlur.itemNameMarkerPipeline()) {
-            donut$itemNameDrawIndex = meshesToDraw.size();
+            donut$itemNameDrawIndex = draws.size() - 1;
         } else if (state.pipeline() == ScoreboardBlur.markerPipeline()) {
-            donut$scoreboardDrawIndex = meshesToDraw.size();
+            donut$scoreboardDrawIndex = draws.size() - 1;
         }
     }
 
     @Redirect(method = "draw", at = @At(value = "INVOKE", target =
-            "Lnet/minecraft/client/gui/render/GuiRenderer;executeDrawRange(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/pipeline/RenderTarget;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lcom/mojang/blaze3d/buffers/GpuBuffer;Lcom/mojang/blaze3d/vertex/VertexFormat$IndexType;II)V"))
+            "Lnet/minecraft/client/gui/render/GuiRenderer;executeDrawRange(Ljava/util/function/Supplier;Lcom/mojang/blaze3d/pipeline/RenderTarget;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;II)V"))
     private void donut$blurAfterHotbar(GuiRenderer renderer, Supplier<String> name, RenderTarget target,
-                                      GpuBufferSlice fog, GpuBufferSlice transforms, GpuBuffer indices,
-                                      VertexFormat.IndexType indexType, int start, int end) {
+                                      GpuBufferSlice transforms, int start, int end) {
         int cursor = start;
         int hotbar = donut$hotbarDrawIndex, itemName = donut$itemNameDrawIndex;
         if (hotbar >= cursor && hotbar < end) {
             if (cursor < hotbar) {
-                executeDrawRange(name, target, fog, transforms, indices, indexType, cursor, hotbar);
+                executeDrawRange(name, target, transforms, cursor, hotbar);
             }
             // Finish the GUI pass before sampling its color attachment.
             HotbarBlur.apply(false);
@@ -76,19 +73,19 @@ abstract class GuiRendererMixin {
             cursor = hotbar;
         }
         if (itemName >= cursor && itemName < end) {
-            if (cursor < itemName) executeDrawRange(name, target, fog, transforms, indices, indexType, cursor, itemName);
+            if (cursor < itemName) executeDrawRange(name, target, transforms, cursor, itemName);
             HotbarBlur.apply(true);
             donut$itemNameDrawIndex = -1;
             cursor = itemName;
         }
         int scoreboard = donut$scoreboardDrawIndex;
         if (scoreboard >= cursor && scoreboard < end) {
-            if (cursor < scoreboard) executeDrawRange(name, target, fog, transforms, indices, indexType, cursor, scoreboard);
+            if (cursor < scoreboard) executeDrawRange(name, target, transforms, cursor, scoreboard);
             ScoreboardBlur.apply();
             donut$scoreboardDrawIndex = -1;
             cursor = scoreboard;
         }
-        if (cursor < end) executeDrawRange(name, target, fog, transforms, indices, indexType, cursor, end);
+        if (cursor < end) executeDrawRange(name, target, transforms, cursor, end);
     }
 
     @Inject(method = "close", at = @At("HEAD"))

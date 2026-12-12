@@ -296,8 +296,8 @@ public final class AnchorMacroController {
         int before = prediction.currentSequence();
         var result = client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
         lastUse = tick;
-        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.CLIENT) {
-            player.swing(InteractionHand.MAIN_HAND);
+        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+            player.swing(InteractionHand.MAIN_HAND, player.getItemInHand(InteractionHand.MAIN_HAND).getInteractAnimation(), false);
         }
         int sequence = prediction.currentSequence();
         if (sequence == before) {
@@ -428,7 +428,7 @@ public final class AnchorMacroController {
     }
 
     private static boolean canAct(Minecraft client, LocalPlayer player) {
-        return player != null && client.level != null && client.gameMode != null && client.screen == null && !client.isPaused()
+        return player != null && client.level != null && client.gameMode != null && client.gui.screen() == null && !client.isPaused()
                 && client.isWindowActive() && player.isAlive() && !player.isSpectator() && client.getCameraEntity() == player
                 && !player.isSecondaryUseActive() && !player.isHandsBusy() && !player.isUsingItem() && !client.gameMode.isDestroying()
                 && !player.getOffhandItem().is(Items.GLOWSTONE) && !FreecamController.enabled()

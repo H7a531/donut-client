@@ -5,7 +5,7 @@ import dev.donut.client.sound.SoundIncident;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -45,13 +45,13 @@ public final class SoundIncidentScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Next"),b->{if((page+1)*perPage()<lines().size())page++;}).bounds(108,height-30,90,20).build());
         addRenderableWidget(Button.builder(Component.literal("Done"),b->onClose()).bounds(width-104,height-30,90,20).build());
     }
-    @Override public void render(GuiGraphics g,int mx,int my,float delta){
-        g.fill(0,0,width,height,0xF0101722);g.drawCenteredString(font,"Sound event evidence - page "+(page+1),width/2,12,0xFFF1F5FB);
+    @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){
+        g.fill(0,0,width,height,0xF0101722);g.centeredText(font,"Sound event evidence - page "+(page+1),width/2,12,0xFFF1F5FB);
         var lines=lines();page=Math.clamp(page,0,Math.max(0,(lines.size()-1)/perPage()));
-        for(int n=page*perPage();n<Math.min(lines.size(),(page+1)*perPage());n++)g.drawString(font,font.plainSubstrByWidth(lines.get(n).replaceAll("[\\p{Cntrl}§]",""),width-28),14,38+(n-page*perPage())*12,0xFFCCD8E6,false);
-        super.render(g,mx,my,delta);
+        for(int n=page*perPage();n<Math.min(lines.size(),(page+1)*perPage());n++)g.text(font,font.plainSubstrByWidth(lines.get(n).replaceAll("[\\p{Cntrl}§]",""),width-28),14,38+(n-page*perPage())*12,0xFFCCD8E6,false);
+        super.extractRenderState(g,mx,my,delta);
     }
     @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){page=Math.clamp(page-(int)Math.signum(vertical),0,Math.max(0,(lines().size()-1)/perPage()));return true;}
-    @Override public void onClose(){minecraft.setScreen(parent);}
+    @Override public void onClose(){minecraft.gui.setScreen(parent);}
     @Override public boolean isPauseScreen(){return false;}
 }

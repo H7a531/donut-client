@@ -16,7 +16,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.DataLayer;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 /** Received underground block light, denoise, settings invalidation, native drawing and production binding. */
 public final class LightDebugGameTest implements FabricClientGameTest {
@@ -27,7 +27,7 @@ public final class LightDebugGameTest implements FabricClientGameTest {
         String binding=context.computeOnClient(mc->ModuleKeybinds.mapping(11).saveString());
         Path fixture=FabricLoader.getInstance().getConfigDir().resolve("light-debug-gametest.json");var store=new ConfigStore(fixture);
         var renderer=context.computeOnClient(mc->{
-            mc.options.guiScale().set(1);mc.resizeDisplay();
+            mc.options.guiScale().set(1);mc.resizeGui();
             var r=new HighlightRenderer(config,null,null,scanner);r.register();
             ClientTickEvents.END_CLIENT_TICK.register(client->{if(active.get())scanner.tick(client);});return r;
         });
@@ -36,7 +36,7 @@ public final class LightDebugGameTest implements FabricClientGameTest {
             var server=world.getServer();server.runCommand("gamemode creative @a");
             server.runCommand("fill -8 -59 -8 24 -59 24 minecraft:stone");
             server.runCommand("fill -8 -45 -8 24 -45 24 minecraft:stone");
-            server.runCommand("tp @a 8.5 -58 -1.5 0 -30");context.waitTicks(10);world.getClientWorld().waitForChunksRender();
+            server.runCommand("tp @a 8.5 -58 -1.5 0 -30");context.waitTicks(10);world.getConnection().waitForChunksRender();
             light(server,7,0);context.waitTicks(5);require(scanner.snapshot().isEmpty(),"Disabled Light Debug emitted geometry");
             context.runOnClient(mc->config.lightDebug.enabled=true);context.waitTicks(35);
             require(scanner.snapshot().isEmpty(),"Denoise retained an isolated weak source");
@@ -52,14 +52,14 @@ public final class LightDebugGameTest implements FabricClientGameTest {
             GuiTestInput.click(context,"module11");GuiTestInput.click(context,"m11.denoise");
             GuiTestInput.click(context,"m11.radius");GuiTestInput.click(context,"m11.minLight");GuiTestInput.click(context,"favorite11");
             require(store.load().lightDebug.favorite&&store.load().lightDebug.radius==9&&store.load().lightDebug.minLight==8,"Light preferences did not persist");
-            GuiTestInput.click(context,"keybind11");context.getInput().pressKey(GLFW.GLFW_KEY_F9);
+            GuiTestInput.click(context,"keybind11");context.getInput().pressKey(InputConstants.KEY_F9);
             context.takeScreenshot(TestScreenshotOptions.of("light-debug-02-settings").withSize(1280,800));
             GuiTestInput.closeAnimated(context);
             var production=new ConfigStore(DonutConfigPaths.resolve(FabricLoader.getInstance().getConfigDir()).active());boolean before=production.load().lightDebug.enabled;
-            context.getInput().pressKey(GLFW.GLFW_KEY_F9);context.waitTicks(4);require(production.load().lightDebug.enabled!=before,"Light shortcut did not toggle production module");
-            context.getInput().pressKey(GLFW.GLFW_KEY_F9);context.waitTicks(4);require(production.load().lightDebug.enabled==before,"Light shortcut failed to restore state");
+            context.getInput().pressKey(InputConstants.KEY_F9);context.waitTicks(4);require(production.load().lightDebug.enabled!=before,"Light shortcut did not toggle production module");
+            context.getInput().pressKey(InputConstants.KEY_F9);context.waitTicks(4);require(production.load().lightDebug.enabled==before,"Light shortcut failed to restore state");
         } finally {
-            active.set(false);context.runOnClient(mc->{scanner.close();renderer.close();ModuleKeybinds.setKey(mc,11,com.mojang.blaze3d.platform.InputConstants.getKey(binding));mc.options.guiScale().set(scale);mc.resizeDisplay();});
+            active.set(false);context.runOnClient(mc->{scanner.close();renderer.close();ModuleKeybinds.setKey(mc,11,com.mojang.blaze3d.platform.InputConstants.getKey(binding));mc.options.guiScale().set(scale);mc.resizeGui();});
             try{Files.deleteIfExists(fixture);}catch(Exception error){throw new AssertionError(error);}
         }
         require(scanner.snapshot().isEmpty(),"World disconnect left light geometry");
@@ -67,12 +67,12 @@ public final class LightDebugGameTest implements FabricClientGameTest {
     private static int count(LightDebugScanner scanner){return scanner.snapshot().values().stream().mapToInt(java.util.List::size).sum();}
     private static void light(TestServerContext server,int strength,int skylight){
         server.runOnServer(mc->{
-            var engine=mc.overworld().getChunkSource().getLightEngine();var packet=new ClientboundLightUpdatePacket(new ChunkPos(0,0),engine,null,null);var data=packet.getLightData();
-            data.getBlockYMask().clear();data.getEmptyBlockYMask().clear();data.getBlockUpdates().clear();data.getSkyYMask().clear();data.getEmptySkyYMask().clear();data.getSkyUpdates().clear();
+            var engine=mc.overworld().getChunkSource().getLightEngine();var packet=new ClientboundLightUpdatePacket(new ChunkPos(0,0),engine,null,null);var data=packet.lightData();
+            data.blockYMask().clear();data.emptyBlockYMask().clear();data.blockUpdates().clear();data.skyYMask().clear();data.emptySkyYMask().clear();data.skyUpdates().clear();
             int section=-4-engine.getMinLightSection();var block=new DataLayer();
             block.set(8,14,8,strength);block.set(9,14,8,Math.max(0,strength-1));block.set(10,14,8,Math.max(0,strength-2));
-            data.getBlockYMask().set(section);data.getBlockUpdates().add(block.getData());
-            if(skylight==0)data.getEmptySkyYMask().set(section);else{var sky=new DataLayer();sky.fill(skylight);data.getSkyYMask().set(section);data.getSkyUpdates().add(sky.getData());}
+            data.blockYMask().set(section);data.blockUpdates().add(block.getData());
+            if(skylight==0)data.emptySkyYMask().set(section);else{var sky=new DataLayer();sky.fill(skylight);data.skyYMask().set(section);data.skyUpdates().add(sky.getData());}
             mc.getPlayerList().getPlayers().getFirst().connection.send(packet);
         });
     }

@@ -1,6 +1,11 @@
 package dev.donut.client.blockesp;
 
-import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.levelgen.WorldGenSettings;
+import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.storage.LevelDataAndDimensions;
+import net.minecraft.server.notifications.NotificationManager;
+import java.util.Optional;
 import com.mojang.serialization.Lifecycle;
 import java.io.IOException;
 import java.net.Proxy;
@@ -92,18 +97,17 @@ public final class VanillaOreGenerator implements AutoCloseable {
             // A connected world has already bound the static block/item/fluid tags. Reuse those
             // lookups directly: staging another tag load creates unresolved recipe tag sets, while
             // committing it would overwrite the live world's tag data.
-            var staticLookups = layers.getAccessForLoading(RegistryLayer.WORLDGEN).listRegistries().toList();
-            RegistryAccess.Frozen worldgen = RegistryDataLoader.load(resources, staticLookups, RegistryDataLoader.WORLDGEN_REGISTRIES);
+            var staticLookups = layers.getAccessForLoading(RegistryLayer.WORLD).listRegistries().toList();
+            RegistryAccess.Frozen worldgen = RegistryDataLoader.load(resources, staticLookups, RegistryDataLoader.WORLD_REGISTRIES, Runnable::run).join();
             List<HolderLookup.RegistryLookup<?>> lookups = Stream.concat(staticLookups.stream(), worldgen.listRegistries()).toList();
-            RegistryAccess.Frozen dimensions = RegistryDataLoader.load(resources, lookups, RegistryDataLoader.DIMENSION_REGISTRIES);
+            RegistryAccess.Frozen dimensions = RegistryDataLoader.load(resources, lookups, RegistryDataLoader.DIMENSION_REGISTRIES, Runnable::run).join();
             var normal = WorldPresets.createNormalWorldDimensions(HolderLookup.Provider.create(lookups.stream()))
                     .bake(dimensions.lookupOrThrow(Registries.LEVEL_STEM));
-            LayeredRegistryAccess<RegistryLayer> registries = layers.replaceFrom(RegistryLayer.WORLDGEN, worldgen, normal.dimensionsRegistryAccess());
+            LayeredRegistryAccess<RegistryLayer> registries = layers.replaceFrom(RegistryLayer.WORLD, worldgen, normal.dimensionsRegistryAccess());
             var configuration = WorldDataConfiguration.DEFAULT;
-            var rules = new GameRules(configuration.enabledFeatures());
-            var settings = new LevelSettings("BlockESP prediction", GameType.SPECTATOR, false, Difficulty.PEACEFUL,
-                    false, rules, configuration);
-            var data = new PrimaryLevelData(settings, new WorldOptions(seed, true, false),
+            var settings = new LevelSettings("BlockESP prediction", GameType.SPECTATOR,
+                    new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), false, configuration);
+            var data = new PrimaryLevelData(settings,
                     PrimaryLevelData.SpecialWorldProperty.NONE, Lifecycle.stable());
             // Skip the normal spawn search/preload: only requested chunks should be generated.
             data.setInitialized(true);
@@ -111,7 +115,8 @@ public final class VanillaOreGenerator implements AutoCloseable {
                     configuration.enabledFeatures(), Commands.CommandSelection.INTEGRATED,
                     LevelBasedPermissionSet.ALL, Util.backgroundExecutor(), Runnable::run).join();
             // Deliberately do NOT call updateStaticRegistryTags(): that would overwrite the active world's tags.
-            return new WorldStem(resources, reloadable, registries, data);
+            return new WorldStem(resources, reloadable, registries, new LevelDataAndDimensions.WorldDataAndGenSettings(
+                    data, new WorldGenSettings(new WorldOptions(seed, true, false), new WorldDimensions(normal.dimensions()))));
         } catch (RuntimeException | Error error) {
             resources.close();
             throw error;
@@ -182,13 +187,16 @@ public final class VanillaOreGenerator implements AutoCloseable {
         private final SampleLogger samples = new LocalSampleLogger(1);
         private final ReloadableServerResources dataResources;
         PredictionServer(LevelStorageSource.LevelStorageAccess storage, PackRepository packs, WorldStem stem, Path scratch) {
-            super(Thread.currentThread(), storage, packs, stem, Proxy.NO_PROXY, DataFixers.getDataFixer(),
-                    Services.create(new YggdrasilAuthenticationService(Proxy.NO_PROXY), scratch.toFile()), new SilentLoadListener());
+            super(Thread.currentThread(), storage, packs, stem, Optional.empty(), Proxy.NO_PROXY, DataFixers.getDataFixer(),
+                    Minecraft.getInstance().services(), new SilentLoadListener(), false, new NotificationManager());
             dataResources = stem.dataPackResources();
             setPlayerList(new PlayerList(this, stem.registries(), storage.createPlayerStorage(), notificationManager()) { });
             getPlayerList().setViewDistance(2);
             getPlayerList().setSimulationDistance(2);
         }
+        @Override public int getCommandSpamThresholdSeconds() { return 0; }
+        @Override public int getChatSpamThresholdSeconds() { return 0; }
+
         void prepare() {
             createLevels();
         }

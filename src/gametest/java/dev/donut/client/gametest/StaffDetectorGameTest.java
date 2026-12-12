@@ -40,7 +40,7 @@ public final class StaffDetectorGameTest implements FabricClientGameTest {
         var gson = new Gson(); var original = gson.fromJson(gson.toJson(settings), StaffDetectorSettings.class);
         int originalScale = context.computeOnClient(mc -> mc.options.guiScale().get());
         context.getInput().resizeWindow(1280, 800);
-        context.runOnClient(mc -> { mc.options.guiScale().set(1); mc.resizeDisplay(); settings.enabled = false; controller.disconnect(); });
+        context.runOnClient(mc -> { mc.options.guiScale().set(1); mc.resizeGui(); settings.enabled = false; controller.disconnect(); });
         try (var world = context.worldBuilder().create()) {
             var server = world.getServer();
             context.runOnClient(mc -> {
@@ -60,7 +60,7 @@ public final class StaffDetectorGameTest implements FabricClientGameTest {
             server.runOnServer(mc -> {
                 var target = mc.getPlayerList().getPlayers().getFirst();
                 target.connection.send(new ClientboundAddEntityPacket(ENTITY_ID, STAFF, target.getX() + 8, target.getY(), target.getZ(),
-                        0, 0, EntityType.PLAYER, 0, Vec3.ZERO, 0));
+                        0, 0, net.minecraft.world.entity.EntityTypes.PLAYER, 0, Vec3.ZERO, 0));
                 target.connection.send(new ClientboundSetEntityDataPacket(ENTITY_ID,
                         List.of(new SynchedEntityData.DataValue<>(0, EntityDataSerializers.BYTE, (byte) 0x20))));
             });
@@ -167,7 +167,7 @@ public final class StaffDetectorGameTest implements FabricClientGameTest {
                 controller.disconnect(); restore(settings, original);
                 var store = new dev.donut.client.config.ConfigStore(DonutConfigPaths.resolve(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()).active());
                 var saved = store.load(); saved.staffDetector = original; store.save(saved);
-                mc.options.guiScale().set(originalScale); mc.resizeDisplay();
+                mc.options.guiScale().set(originalScale); mc.resizeGui();
             });
         }
         require(controller.views().isEmpty() && controller.history().isEmpty(), "Disconnect retained staff evidence");

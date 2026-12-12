@@ -15,7 +15,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import org.lwjgl.glfw.GLFW;
+
 
 import javax.imageio.ImageIO;
 import java.io.IOException;
@@ -23,20 +23,20 @@ import java.io.IOException;
 /** Compares rendered local time with the clocks on both sides of an integrated world. */
 public final class TimeChangerGameTest implements FabricClientGameTest {
     private static final int MODULE = ModuleKeybinds.TIME_CHANGER;
-    private static final int SHORTCUT = GLFW.GLFW_KEY_F8;
+    private static final int SHORTCUT = InputConstants.KEY_F8;
 
     @Override
     public void runTest(ClientGameTestContext context) {
         try (var world = context.worldBuilder().create()) {
             var server = world.getServer();
             prepare(context, server);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
             String originalKey = context.computeOnClient(client -> ModuleKeybinds.mapping(MODULE).saveString());
             context.getInput().resizeWindow(1280, 800);
             context.runOnClient(client -> {
                 client.options.guiScale().set(1);
-                client.resizeDisplay();
+                client.resizeGui();
             });
 
             var config = openSettings(context);
@@ -61,20 +61,20 @@ public final class TimeChangerGameTest implements FabricClientGameTest {
                 double nightSky = skyLuminance(context, "local-midnight");
                 require(night.sunAngle != day.sunAngle && night.stars > day.stars && night.skyLight < day.skyLight,
                         "Midnight did not change the celestial angles, stars and lightmap");
-                require(night.skyColor != day.skyColor && night.fogColor != day.fogColor && night.cloudColor != day.cloudColor,
+                require(!night.skyColor.equals(day.skyColor) && !night.fogColor.equals(day.fogColor) && !night.cloudColor.equals(day.cloudColor),
                         "Midnight did not change the sky, fog and cloud colors");
                 require(nightSky < daySky * .7, "The rendered midnight sky did not get darker");
-                require(server.computeOnServer(mc -> mc.overworld().getDayTime()) == 6_000,
+                require(server.computeOnServer(mc -> mc.overworld().getDefaultClockTime()) == 6_000,
                         "The local override changed the server's day time");
                 require(server.computeOnServer(mc -> mc.overworld().getGameTime()) > baselineTick,
                         "Time Changer paused the server simulation");
-                require(context.computeOnClient(client -> client.level.getDayTime() == 6_000
+                require(context.computeOnClient(client -> client.level.getDefaultClockTime() == 6_000
                                 && client.level.getSkyDarken() == daylightLevel
                                 && client.level.environmentAttributes().getDimensionValue(EnvironmentAttributes.SUN_ANGLE) == day.sunAngle),
                         "The local override changed the synchronized clock or gameplay environment");
 
                 server.runCommand("time set 12000");
-                context.waitFor(client -> client.level.getDayTime() == 12_000);
+                context.waitFor(client -> client.level.getDefaultClockTime() == 12_000);
                 require(night.equals(context.computeOnClient(TimeChangerGameTest::sky)),
                         "A server clock update reset the selected local time");
 
@@ -83,14 +83,14 @@ public final class TimeChangerGameTest implements FabricClientGameTest {
                         .environmentAttributes().getDimensionValue(EnvironmentAttributes.SUN_ANGLE));
                 require(!night.equals(context.computeOnClient(TimeChangerGameTest::sky)),
                         "Disabling Time Changer did not restore the current world time");
-                require(server.computeOnServer(mc -> mc.overworld().getDayTime()) == 12_000,
+                require(server.computeOnServer(mc -> mc.overworld().getDefaultClockTime()) == 12_000,
                         "Disabling Time Changer changed the server clock");
             } finally {
                 context.runOnClient(client -> {
                     config.timeChanger = original;
                     ModuleKeybinds.setKey(client, MODULE, InputConstants.getKey(originalKey));
                     client.options.guiScale().set(originalScale);
-                    client.resizeDisplay();
+                    client.resizeGui();
                     store.save(config);
                 });
             }
@@ -104,7 +104,7 @@ public final class TimeChangerGameTest implements FabricClientGameTest {
         server.runCommand("time set noon");
         server.runCommand("fill -6 64 -4 6 64 24 minecraft:white_concrete");
         server.runCommand("tp @a 0.5 65 0.5 0 -10");
-        context.waitFor(client -> client.level.getDayTime() == 6_000 && client.player.onGround()
+        context.waitFor(client -> client.level.getDefaultClockTime() == 6_000 && client.player.onGround()
                 && client.player.distanceToSqr(0.5, 65, 0.5) < 0.001);
     }
 
@@ -116,7 +116,7 @@ public final class TimeChangerGameTest implements FabricClientGameTest {
             try {
                 var field = DonutScreen.class.getDeclaredField("config");
                 field.setAccessible(true);
-                return (ClientConfig) field.get(client.screen);
+                return (ClientConfig) field.get(client.gui.screen());
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError(error);
             }
@@ -153,13 +153,13 @@ public final class TimeChangerGameTest implements FabricClientGameTest {
     }
 
     private static Sky sky(Minecraft client) {
-        var probe = client.gameRenderer.getMainCamera().attributeProbe();
+        var probe = client.gameRenderer.mainCamera().attributeProbe();
         return new Sky(probe.getValue(EnvironmentAttributes.SUN_ANGLE, 1),
                 probe.getValue(EnvironmentAttributes.STAR_BRIGHTNESS, 1),
                 probe.getValue(EnvironmentAttributes.SKY_LIGHT_FACTOR, 1),
-                probe.getValue(EnvironmentAttributes.SKY_COLOR, 1),
-                probe.getValue(EnvironmentAttributes.FOG_COLOR, 1),
-                probe.getValue(EnvironmentAttributes.CLOUD_COLOR, 1));
+                new org.joml.Vector3f(probe.getValue(EnvironmentAttributes.SKY_COLOR, 1)),
+                new org.joml.Vector3f(probe.getValue(EnvironmentAttributes.FOG_COLOR, 1)),
+                new org.joml.Vector4f(probe.getValue(EnvironmentAttributes.CLOUD_COLOR, 1)));
     }
 
     private static double skyLuminance(ClientGameTestContext context, String label) {
@@ -181,7 +181,7 @@ public final class TimeChangerGameTest implements FabricClientGameTest {
         }
     }
 
-    private record Sky(float sunAngle, float stars, float skyLight, int skyColor, int fogColor, int cloudColor) {}
+    private record Sky(float sunAngle, float stars, float skyLight, org.joml.Vector3f skyColor, org.joml.Vector3f fogColor, org.joml.Vector4f cloudColor) {}
 
     private static void require(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);

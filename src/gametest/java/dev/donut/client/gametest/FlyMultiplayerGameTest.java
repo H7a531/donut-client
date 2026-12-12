@@ -22,7 +22,7 @@ import net.minecraft.client.Options;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
 public final class FlyMultiplayerGameTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("Donut/FlyMultiplayerGameTest");
     private static final int MODULE = 6;
-    private static final int TEST_KEY = GLFW.GLFW_KEY_F8;
+    private static final int TEST_KEY = InputConstants.KEY_F8;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -52,11 +52,11 @@ public final class FlyMultiplayerGameTest implements FabricClientGameTest {
         String originalOpenKey = context.computeOnClient(client -> openGui.saveString());
         context.runOnClient(client -> {
             controller.disable();
-            openGui.setKey(InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_RIGHT_SHIFT));
+            openGui.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_RSHIFT));
             KeyMapping.resetMapping();
             client.options.guiScale().set(1);
             client.options.setCameraType(CameraType.FIRST_PERSON);
-            client.resizeDisplay();
+            client.resizeGui();
         });
         context.getInput().resizeWindow(1280, 800);
 
@@ -76,8 +76,8 @@ public final class FlyMultiplayerGameTest implements FabricClientGameTest {
                     server.runCommand("fill -30 64 -30 30 64 30 minecraft:smooth_stone");
                     server.runCommand("tp @a 0.5 65 8.5 180 0");
                     context.waitTicks(8);
-                    connection.getClientWorld().waitForChunksRender();
-                    context.waitFor(client -> client.player != null && client.player.onGround() && client.screen == null);
+                    connection.waitForChunksRender();
+                    context.waitFor(client -> client.player != null && client.player.onGround() && client.gui.screen() == null);
                     context.runOnClient(client -> require(client.getSingleplayerServer() == null,
                             "The multiplayer fixture accidentally uses an integrated server"));
                     AbilityState originalClient = clientAbilities(context);
@@ -95,7 +95,7 @@ public final class FlyMultiplayerGameTest implements FabricClientGameTest {
                     GuiTestInput.click(context, "keybind6");
                     context.getInput().pressKey(TEST_KEY);
                     context.runOnClient(client -> require(ModuleKeybinds.mapping(MODULE).saveString()
-                                    .equals(InputConstants.Type.KEYSYM.getOrCreate(TEST_KEY).getName())
+                                    .equals(InputConstants.Type.KEYBOARD.getOrCreate(TEST_KEY).getName())
                                     && !controller.isActive(),
                             "The multiplayer Fly shortcut was not captured without activating it"));
                     GuiTestInput.click(context, "enable6");
@@ -214,7 +214,7 @@ public final class FlyMultiplayerGameTest implements FabricClientGameTest {
                 client.options.guiScale().set(originalScale);
                 client.options.setCameraType(originalCamera);
                 client.options.save();
-                client.resizeDisplay();
+                client.resizeGui();
             });
         }
     }

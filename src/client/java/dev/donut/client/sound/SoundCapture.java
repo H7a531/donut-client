@@ -112,7 +112,7 @@ public final class SoundCapture {
             case LevelEvent.SOUND_PLAY_JUKEBOX_SONG -> c("music", "jukebox.play", "Jukebox started", 30);
             case LevelEvent.SOUND_STOP_JUKEBOX_SONG -> c("music", "jukebox.stop", "Jukebox stopped", 15);
             case LevelEvent.PARTICLES_DESTROY_BLOCK -> c("building", "building.break", "Block broken", 25);
-            case LevelEvent.PARTICLES_AND_SOUND_WAX_ON, LevelEvent.PARTICLES_WAX_OFF, LevelEvent.PARTICLES_SCRAPE -> c("building", "copper.modify", "Copper waxed / scraped", 30);
+            case LevelEvent.PARTICLES_WAX_ON, LevelEvent.PARTICLES_WAX_OFF, LevelEvent.PARTICLES_SCRAPE -> c("building", "copper.modify", "Copper waxed / scraped", 30);
             case LevelEvent.PARTICLES_AND_SOUND_BRUSH_BLOCK_COMPLETE -> c("farming", "archaeology.brush", "Brushing completed", 30);
             case LevelEvent.COMPOSTER_FILL -> c("farming", "composter.fill", "Composter filled", 15);
             case LevelEvent.SOUND_BREWING_STAND_BREW -> c("machinery", "brewing.complete", "Brewing completed", 15);

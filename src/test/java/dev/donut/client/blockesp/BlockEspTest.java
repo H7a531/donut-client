@@ -28,9 +28,9 @@ class BlockEspTest {
         for (int i = 0; i < 25; i++) {
             var next = BlockEspController.nextChunk(-123, -456, 2, cached);
             assertNotNull(next);
-            int dx = next.x + 123, dz = next.z + 456, distance = dx * dx + dz * dz;
+            int dx = next.x() + 123, dz = next.z() + 456, distance = dx * dx + dz * dz;
             assertTrue(distance >= lastDistance);
-            assertTrue(cached.add(next.toLong()));
+            assertTrue(cached.add(next.pack()));
             lastDistance = distance;
         }
         assertNull(BlockEspController.nextChunk(-123, -456, 2, cached));

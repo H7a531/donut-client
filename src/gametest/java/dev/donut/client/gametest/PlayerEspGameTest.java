@@ -18,7 +18,7 @@ import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
-import org.lwjgl.glfw.GLFW;
+
 
 import javax.imageio.ImageIO;
 import java.io.IOException;
@@ -28,7 +28,7 @@ import java.util.UUID;
 public final class PlayerEspGameTest implements FabricClientGameTest {
     private static final int MODULE = ModuleKeybinds.PLAYER_ESP;
     private static final int TARGET = 2_000_000_130;
-    private static final int SHORTCUT = GLFW.GLFW_KEY_F9;
+    private static final int SHORTCUT = InputConstants.KEY_F9;
     private static final String WALL = "-2 65 3 2 67 3";
     private static final BlockPos WALL_CENTER = new BlockPos(0, 66, 3);
 
@@ -37,13 +37,13 @@ public final class PlayerEspGameTest implements FabricClientGameTest {
         try (var world = context.worldBuilder().create()) {
             var server = world.getServer();
             prepare(context, server);
-            world.getClientWorld().waitForChunksRender();
+            world.getConnection().waitForChunksRender();
             String originalKey = context.computeOnClient(client -> ModuleKeybinds.mapping(MODULE).saveString());
             int originalScale = context.computeOnClient(client -> client.options.guiScale().get());
             context.getInput().resizeWindow(1280, 800);
             context.runOnClient(client -> {
                 client.options.guiScale().set(1);
-                client.resizeDisplay();
+                client.resizeGui();
             });
 
             var config = openSettings(context);
@@ -85,7 +85,7 @@ public final class PlayerEspGameTest implements FabricClientGameTest {
                 });
                 server.runCommand("fill " + WALL + " minecraft:air");
                 context.waitFor(client -> client.level.getBlockState(WALL_CENTER).isAir());
-                world.getClientWorld().waitForChunksRender();
+                world.getConnection().waitForChunksRender();
                 checkFrame(context, "visible", true);
                 context.runOnClient(client -> settings.opacity = 0);
                 checkFrame(context, "transparent", false);
@@ -105,7 +105,7 @@ public final class PlayerEspGameTest implements FabricClientGameTest {
                     client.level.removeEntity(TARGET, Entity.RemovalReason.DISCARDED);
                     ModuleKeybinds.setKey(client, MODULE, InputConstants.getKey(originalKey));
                     client.options.guiScale().set(originalScale);
-                    client.resizeDisplay();
+                    client.resizeGui();
                     store.save(config);
                 });
             }
@@ -130,7 +130,7 @@ public final class PlayerEspGameTest implements FabricClientGameTest {
             try {
                 var field = DonutScreen.class.getDeclaredField("config");
                 field.setAccessible(true);
-                return (ClientConfig) field.get(client.screen);
+                return (ClientConfig) field.get(client.gui.screen());
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError(error);
             }

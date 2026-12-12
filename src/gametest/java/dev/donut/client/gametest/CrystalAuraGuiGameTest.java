@@ -24,7 +24,7 @@ public final class CrystalAuraGuiGameTest implements FabricClientGameTest {
         context.getInput().resizeWindow(1280, 800);
         context.runOnClient(client -> {
             client.options.guiScale().set(1);
-            client.resizeDisplay();
+            client.resizeGui();
         });
 
         try (var world = context.worldBuilder().create()) {
@@ -57,7 +57,7 @@ public final class CrystalAuraGuiGameTest implements FabricClientGameTest {
         } finally {
             context.runOnClient(client -> {
                 client.options.guiScale().set(previousScale);
-                client.resizeDisplay();
+                client.resizeGui();
             });
             try {
                 Files.deleteIfExists(path);

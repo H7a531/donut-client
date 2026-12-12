@@ -7,6 +7,9 @@ import dev.donut.client.combat.CrystalAuraController;
 import dev.donut.client.combat.TriggerbotController;
 import dev.donut.client.spectrebuilder.BuilderPlacement;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.BlockHitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -28,7 +31,7 @@ abstract class MinecraftMixin {
         }
     }
 
-    @Inject(method = {"pickBlock", "continueAttack"}, at = @At("HEAD"), cancellable = true)
+    @Inject(method = {"pickBlockOrEntity", "continueAttack"}, at = @At("HEAD"), cancellable = true)
     private void donut$blockInteractions(CallbackInfo ci) {
         if (donut$automationBlocksInput()) ci.cancel();
     }
@@ -37,6 +40,16 @@ abstract class MinecraftMixin {
     private void donut$blockAttack(CallbackInfoReturnable<Boolean> cir) {
         if (donut$automationBlocksInput()) cir.setReturnValue(false);
         else TriggerbotController.noteManualAttack();
+    }
+
+    @Inject(method = "pick", at = @At("HEAD"), cancellable = true)
+    private void donut$clearTarget(CallbackInfo ci) {
+        if (!FreecamController.enabled()) return;
+        var client = Minecraft.getInstance();
+        var pos = FreecamController.getInstance().position();
+        client.hitResult = BlockHitResult.miss(pos, Direction.DOWN, BlockPos.containing(pos));
+        client.crosshairPickEntity = null;
+        ci.cancel();
     }
 
     private static boolean donut$automationBlocksInput() {

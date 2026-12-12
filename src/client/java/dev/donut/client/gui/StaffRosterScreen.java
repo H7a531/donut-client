@@ -6,7 +6,7 @@ import dev.donut.client.staff.StaffDetectorController;
 import dev.donut.client.staff.StaffDetectorEngine;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -72,10 +72,10 @@ public final class StaffRosterScreen extends Screen {
             else message = "That staff entry is already saved.";
         } catch (IllegalArgumentException failure) { message = failure.getMessage(); }
     }
-    @Override public void render(GuiGraphics g, int mx, int my, float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
         g.fill(0, 0, width, height, 0xF0101722);
-        g.drawCenteredString(font, evidence ? "Staff evidence history" : "Staff list for this server", width / 2, 10, 0xFFE5EFF9);
-        g.drawCenteredString(font, font.plainSubstrByWidth(server, width - 28), width / 2, 27, 0xFFAAC2D5);
+        g.centeredText(font, evidence ? "Staff evidence history" : "Staff list for this server", width / 2, 10, 0xFFE5EFF9);
+        g.centeredText(font, font.plainSubstrByWidth(server, width - 28), width / 2, 27, 0xFFAAC2D5);
         offset = Math.clamp(offset, 0, maxOffset());
         int y = 74;
         boolean privacy = config.nameHider.enabled;
@@ -97,18 +97,18 @@ public final class StaffRosterScreen extends Screen {
                 var view = views.stream().filter(value -> value.id().equals(member.id())).findFirst().orElse(null);
                 observation = view == null ? "Presence unknown" : view.description();
             }
-            g.drawString(font, font.plainSubstrByWidth(name, width - 48), 22, y + 5, 0xFFE2EDF6, false);
-            g.drawString(font, font.plainSubstrByWidth(detail, width - 48), 22, y + 17, 0xFF9CB9D1, false);
-            g.drawString(font, font.plainSubstrByWidth(observation, width - 48), 22, y + 29, 0xFFD5CAA4, false);
+            g.text(font, font.plainSubstrByWidth(name, width - 48), 22, y + 5, 0xFFE2EDF6, false);
+            g.text(font, font.plainSubstrByWidth(detail, width - 48), 22, y + 17, 0xFF9CB9D1, false);
+            g.text(font, font.plainSubstrByWidth(observation, width - 48), 22, y + 29, 0xFFD5CAA4, false);
             y += 46;
         }
-        if (total() == 0) g.drawCenteredString(font, evidence ? "No observations recorded in this session." : "Add the staff you want to track on this server.", width / 2, 84, 0xFFAAC2D5);
+        if (total() == 0) g.centeredText(font, evidence ? "No observations recorded in this session." : "Add the staff you want to track on this server.", width / 2, 84, 0xFFAAC2D5);
         String footer = evidence ? "History records observations. It cannot establish who is watching you." : message;
-        g.drawString(font, font.plainSubstrByWidth(footer, width - 28), 14, height - 85, 0xFFB4C7D9, false);
+        g.text(font, font.plainSubstrByWidth(footer, width - 28), 14, height - 85, 0xFFB4C7D9, false);
         String status = controller() == null ? "Enable Staff Detector in this world to observe presence." : controller().diagnostics();
-        g.drawString(font, font.plainSubstrByWidth(status, width - 28), 14, height - 73, 0xFF9AAFC3, false);
+        g.text(font, font.plainSubstrByWidth(status, width - 28), 14, height - 73, 0xFF9AAFC3, false);
         remove.active = !evidence && selected != null && members().contains(selected);
-        super.render(g, mx, my, delta);
+        super.extractRenderState(g, mx, my, delta);
     }
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         if (super.mouseClicked(event, doubled)) return true;
@@ -121,6 +121,6 @@ public final class StaffRosterScreen extends Screen {
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
         offset = Math.clamp(offset - (int) Math.signum(vertical), 0, maxOffset()); return true;
     }
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
     @Override public boolean isPauseScreen() { return false; }
 }

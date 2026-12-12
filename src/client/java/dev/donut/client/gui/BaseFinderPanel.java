@@ -4,8 +4,7 @@ package dev.donut.client.gui;
 
 import dev.donut.client.config.ClientConfig;
 import dev.donut.client.chunkfinder.ChunkFinderScanner;
-import dev.donut.client.mixin.BaseFinderProjectionAccessor;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldExtractionContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.world.phys.Vec3;
@@ -15,7 +14,7 @@ import org.joml.Vector4f;
 import java.util.*;
 import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.*;
 import dev.donut.client.chunkfinder.SuspectObjects;
 import dev.donut.client.chunkfinder.SuspectObjects.Category;
@@ -35,10 +34,10 @@ public final class BaseFinderPanel {
         while(!text.isEmpty()&&panelWidth(font,text)>width) text=text.substring(0,text.offsetByCodePoints(text.length(),-1));
         return text;
     }
-    private static void panelText(GuiGraphics g,net.minecraft.client.gui.Font font,String text,int x,int y,int color,boolean shadow) {
+    private static void panelText(GuiGraphicsExtractor g,net.minecraft.client.gui.Font font,String text,int x,int y,int color,boolean shadow) {
         g.pose().pushMatrix();
         g.pose().translate(x,y);g.pose().scale(TYPE_SCALE,TYPE_SCALE);
-        g.drawString(font,label(text),0,0,color,shadow);
+        g.text(font,label(text),0,0,color,shadow);
         g.pose().popMatrix();
     }
 
@@ -52,20 +51,17 @@ public final class BaseFinderPanel {
                 Math.max(1, guiHeight - 44) / (float) panelHeight));
     }
 
-    public static void captureProjection(WorldExtractionContext context) {
-        var mc = Minecraft.getInstance();
-        float delta = context.tickCounter().getGameTimeDeltaPartialTick(false);
-        float fov = ((BaseFinderProjectionAccessor) mc.gameRenderer).donut$worldFov(context.camera(), delta, true);
-        viewProjection = mc.gameRenderer.getProjectionMatrix(fov).mul(context.viewMatrix());
+    public static void captureProjection(LevelExtractionContext context) {
+        viewProjection = context.camera().getViewRotationProjectionMatrix(new Matrix4f());
         cameraPosition = context.camera().position();
-        if (capturedLevel.get() != context.world()) capturedLevel = new java.lang.ref.WeakReference<>(context.world());
+        if (capturedLevel.get() != context.level()) capturedLevel = new java.lang.ref.WeakReference<>(context.level());
     }
 
-    public static void render(GuiGraphics graphics,ClientConfig config,ChunkFinderScanner scanner) {
+    public static void render(GuiGraphicsExtractor graphics,ClientConfig config,ChunkFinderScanner scanner) {
         var mc = Minecraft.getInstance();
         if (!config.chunkFinder.enabled || !config.chunkFinder.inspectPanel || mc.level == null
-                || mc.player == null || mc.screen != null || mc.options.hideGui) return;
-        var camera = mc.gameRenderer.getMainCamera();
+                || mc.player == null || mc.gui.screen() != null || mc.gui.hud.isHidden()) return;
+        var camera = mc.gameRenderer.mainCamera();
         var forward = camera.forwardVector();
         var focus = SuspectObjects.focus(scanner.snapshot(),camera.position(),
                 new Vec3(forward.x(),forward.y(),forward.z()),config.chunkFinder.objectRange);
@@ -83,7 +79,7 @@ public final class BaseFinderPanel {
                 ? new float[]{x,y} : null;
     }
 
-    public static void draw(GuiGraphics g,SuspectObjects.Focus focus,ToIntFunction<Category> colors,boolean limited,ClientConfig config){
+    public static void draw(GuiGraphicsExtractor g,SuspectObjects.Focus focus,ToIntFunction<Category> colors,boolean limited,ClientConfig config){
         var mc=Minecraft.getInstance();var font=mc.font;
         var counts=new EnumMap<Category,Map<SuspectObjects.Icon,Integer>>(Category.class);
         for(var marker:focus.nearby())marker.icons().forEach((item,n)->counts.computeIfAbsent(marker.category(),k->new HashMap<>()).merge(item,n,Integer::sum));
@@ -98,7 +94,7 @@ public final class BaseFinderPanel {
         var anchor=project(mc,new net.minecraft.world.phys.Vec3(box.getCenter().x,box.maxY+.35,box.getCenter().z),g.guiWidth(),g.guiHeight());
         if(anchor==null)anchor=project(mc,box.getCenter(),g.guiWidth(),g.guiHeight());
         if(anchor==null){
-            var camera=mc.gameRenderer.getMainCamera();var direction=camera.forwardVector();
+            var camera=mc.gameRenderer.mainCamera();var direction=camera.forwardVector();
             var hit=box.clip(camera.position(),camera.position().add(direction.x()*512,direction.y()*512,direction.z()*512));
             if(hit.isPresent())anchor=project(mc,hit.get(),g.guiWidth(),g.guiHeight());
         }
@@ -134,7 +130,7 @@ public final class BaseFinderPanel {
             var slot=slots.get(i);int sx=12+(i%columns)*33,sy=76+extraDetail+(i/columns)*32;
             rounded(g,sx,sy,sx+30,sy+29,card,3);g.fill(sx+3,sy+26,sx+27,sy+28,colors.applyAsInt(slot.category));
             if(slot.icon.texture()!=null)g.blit(RenderPipelines.GUI_TEXTURED,slot.icon.texture(),sx+6,sy+2,0,0,16,16,16,16);
-            else g.renderItem(new ItemStack(slot.icon.item()),sx+6,sy+2);
+            else g.item(new ItemStack(slot.icon.item()),sx+6,sy+2);
             String count=String.valueOf(slot.count);panelText(g,font,count,sx+28-panelWidth(font,count),sy+16,0xFFFFFFFF,true);
         }
         int ly=79+extraDetail+rows*32,n=0;
@@ -149,7 +145,7 @@ public final class BaseFinderPanel {
         g.fill(12,height-22,width-12,height-21,0x284F5264);
         panelText(g,font,footer,12,height-15,0xFFA5ABB9,false);pose.popMatrix();
     }
-    private static void rounded(GuiGraphics g,int x,int y,int right,int bottom,int color,int radius){
+    private static void rounded(GuiGraphicsExtractor g,int x,int y,int right,int bottom,int color,int radius){
         UiPaint.round(g,x,y,right-x,bottom-y,radius,color);
     }
 }

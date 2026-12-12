@@ -1,6 +1,6 @@
 # AutoBuilder
 
-For Minecraft Java 1.21.11 with Fabric Loader 0.18.4+ and Fabric API 0.141.4+1.21.11.
+For Minecraft Java 26.3 with Fabric Loader 0.20.1+ and Fabric API 0.169.0+26.3.
 
 1. Press Right Shift, select **Blatant**, and open **AutoBuilder**. Its outlined key box assigns a shortcut shared with Minecraft Controls. Right-click its card to expand presentation settings; the star adds it to Favorites, which includes modules from both categories.
 2. Use **Open Folder** to open the active instance's `schematics/donut/` directory. Add `.litematic` or Sponge `.schem` v2/v3 files and click **Refresh**. Select a file or use previous/next. Validation failures appear as notices without replacing the last valid schematic.

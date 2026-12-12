@@ -82,7 +82,6 @@ public final class AmethystScanner {
       this.bypassScanned.clear();
       this.bypassMarkers.clear();
       setHits(new long[0]);
-      glow.clear();
       this.tick = 0;
    }
 
@@ -110,9 +109,9 @@ public final class AmethystScanner {
                this.bypassScanned.removeIf(keyx -> !inRange(keyx, center, radius) || !isLoaded(level, ChunkPos.getX(keyx), ChunkPos.getZ(keyx)));
                this.bypassMarkers.keySet().removeIf(keyx -> !this.bypassScanned.contains(keyx));
 
-               for (int x = center.x - radius; x <= center.x + radius; x++) {
-                  for (int z = center.z - radius; z <= center.z + radius; z++) {
-                     long key = ChunkPos.asLong(x, z);
+               for (int x = center.x() - radius; x <= center.x() + radius; x++) {
+                  for (int z = center.z() - radius; z <= center.z() + radius; z++) {
+                     long key = ChunkPos.pack(x, z);
                      if (isLoaded(level, x, z) && !this.bypassScanned.contains(key)) {
                         this.queue.add(new ChunkPos(x, z));
                      }
@@ -121,8 +120,8 @@ public final class AmethystScanner {
             } else {
                this.found.clear();
 
-               for (int x = center.x - radius; x <= center.x + radius; x++) {
-                  for (int zx = center.z - radius; zx <= center.z + radius; zx++) {
+               for (int x = center.x() - radius; x <= center.x() + radius; x++) {
+                  for (int zx = center.z() - radius; zx <= center.z() + radius; zx++) {
                      if (isLoaded(level, x, zx)) {
                         this.queue.add(new ChunkPos(x, zx));
                      }
@@ -135,15 +134,15 @@ public final class AmethystScanner {
 
          while (!this.queue.isEmpty() && System.nanoTime() < deadline) {
             ChunkPos pos = this.queue.poll();
-            if (isLoaded(level, pos.x, pos.z)) {
-               LevelChunk chunk = level.getChunk(pos.x, pos.z);
+            if (isLoaded(level, pos.x(), pos.z())) {
+               LevelChunk chunk = level.getChunk(pos.x(), pos.z());
                if (bypass) {
-                  collectPaletteLeak(chunk, this.bypassMarkers);
-                  this.bypassScanned.add(pos.toLong());
+                  collectVisibleAmethyst(chunk, this.bypassMarkers);
+                  this.bypassScanned.add(pos.pack());
                } else if (config.amethyst.method.equals("ANBS+ Scan")) {
                   this.collectGlow(level, chunk);
                } else {
-                  collectHiddenBuds(level, chunk, this.found);
+                  glow.scan(level, chunk, this.found::add);
                }
             }
          }
@@ -168,7 +167,7 @@ public final class AmethystScanner {
    private static boolean inRange(long chunkKey, ChunkPos center, int radius) {
       int x = ChunkPos.getX(chunkKey);
       int z = ChunkPos.getZ(chunkKey);
-      return Math.abs(x - center.x) <= radius && Math.abs(z - center.z) <= radius;
+      return Math.abs(x - center.x()) <= radius && Math.abs(z - center.z()) <= radius;
    }
 
    private static long[] markersToLongArray(Long2ObjectOpenHashMap<BlockPos> markers) {
@@ -186,14 +185,14 @@ public final class AmethystScanner {
 
    private void onPacketApplied(Packet<?> packet) {
       if (packet instanceof ClientboundForgetLevelChunkPacket forget) {
-         long key = forget.pos().toLong();
+         long key = forget.pos().pack();
          bypassScanned.remove(key); bypassMarkers.remove(key);
-         found.removeIf(pos -> ChunkPos.asLong(BlockPos.getX(pos) >> 4,BlockPos.getZ(pos) >> 4) == key);
+         found.removeIf(pos -> ChunkPos.pack(BlockPos.getX(pos) >> 4,BlockPos.getZ(pos) >> 4) == key);
          setHits(config.amethyst.method.equals("Bypass") ? markersToLongArray(bypassMarkers) : found.toLongArray());
       }
       if (config.amethyst.method.equals("Bypass")) {
          if (packet instanceof ClientboundLevelChunkWithLightPacket chunk) {
-            this.dirtyBypassChunk(chunk.getX(), chunk.getZ());
+            this.dirtyBypassChunk(chunk.x(), chunk.z());
          } else if (packet instanceof ClientboundBlockUpdatePacket update) {
             this.dirtyBypassChunk(update.getPos().getX() >> 4, update.getPos().getZ() >> 4);
          } else if (packet instanceof ClientboundSectionBlocksUpdatePacket sectionUpdate) {
@@ -203,141 +202,32 @@ public final class AmethystScanner {
    }
 
    private void dirtyBypassChunk(int chunkX, int chunkZ) {
-      long key = ChunkPos.asLong(chunkX, chunkZ);
+      long key = ChunkPos.pack(chunkX, chunkZ);
       if (this.bypassScanned.remove(key)) {
          this.bypassMarkers.remove(key);
       }
    }
 
-   private static void collectPaletteLeak(LevelChunk chunk, Long2ObjectOpenHashMap<BlockPos> out) {
-      LevelChunkSection[] sections = chunk.getSections();
-      int minSectionY = chunk.getMinSectionY();
+   /** One marker per chunk, at an actual amethyst block in the received world. */
+   private static void collectVisibleAmethyst(LevelChunk chunk, Long2ObjectOpenHashMap<BlockPos> out) {
       ChunkPos pos = chunk.getPos();
-
+      out.remove(pos.pack());
+      LevelChunkSection[] sections = chunk.getSections();
       for (int i = 0; i < sections.length; i++) {
          LevelChunkSection section = sections[i];
-         if (section != null) {
-            PalettedContainer<BlockState> states = section.getStates();
-            if (!states.maybeHas(state -> false) && states.maybeHas(AmethystScanner::isBud)) {
-               int baseY = (minSectionY + i) * 16;
-               BlockPos marker = pickMarker(chunk, section, baseY, pos);
-               out.put(pos.toLong(), marker != null ? marker : new BlockPos(pos.getMinBlockX() + 8, baseY + 8, pos.getMinBlockZ() + 8));
-               return;
-            }
-         }
-      }
-   }
-
-   private static BlockPos pickMarker(LevelChunk chunk, LevelChunkSection section, int baseY, ChunkPos pos) {
-      MutableBlockPos neighbour = new MutableBlockPos();
-      BlockPos best = null;
-      int bestScore = Integer.MAX_VALUE;
-
-      for (int y = 0; y < 16; y++) {
-         int worldY = baseY + y;
-
-         for (int z = 0; z < 16; z++) {
-            for (int x = 0; x < 16; x++) {
-               if (section.getBlockState(x, y, z).isAir()) {
-                  int worldX = pos.getMinBlockX() + x;
-                  int worldZ = pos.getMinBlockZ() + z;
-                  boolean touchesGeode = false;
-
-                  for (Direction direction : Direction.values()) {
-                     int nx = worldX + direction.getStepX();
-                     int nz = worldZ + direction.getStepZ();
-                     if (nx >> 4 == pos.x && nz >> 4 == pos.z) {
-                        neighbour.set(nx, worldY + direction.getStepY(), nz);
-                        Block block = chunk.getBlockState(neighbour).getBlock();
-                        if (block == Blocks.AMETHYST_BLOCK || block == Blocks.BUDDING_AMETHYST) {
-                           touchesGeode = true;
-                           break;
-                        }
-                     }
-                  }
-
-                  if (touchesGeode) {
-                     int score = scatter(worldX, worldY, worldZ);
-                     if (score < bestScore) {
-                        bestScore = score;
-                        best = new BlockPos(worldX, worldY, worldZ);
-                     }
+         if (section.hasOnlyAir() || !section.getStates().maybeHas(GeodeGlowScan::isBud)) continue;
+         int baseY = (chunk.getMinSectionY() + i) * 16;
+         for (int y = 0; y < 16; y++) {
+            for (int z = 0; z < 16; z++) {
+               for (int x = 0; x < 16; x++) {
+                  if (GeodeGlowScan.isBud(section.getBlockState(x, y, z))) {
+                     out.put(pos.pack(), new BlockPos(pos.getMinBlockX() + x, baseY + y, pos.getMinBlockZ() + z));
+                     return;
                   }
                }
             }
          }
       }
-
-      return best;
-   }
-
-   static int scatter(int x, int y, int z) {
-      long h = x * -7046029254386353131L ^ y * -4417276706812531889L ^ z * 1609587929392839161L;
-      h ^= h >>> 29;
-      h *= -4658895280553007687L;
-      h ^= h >>> 32;
-      return Math.floorMod(h, 100);
-   }
-
-   private static void collectHiddenBuds(ClientLevel level, LevelChunk chunk, LongOpenHashSet out) {
-      LevelChunkSection[] sections = chunk.getSections();
-      int minSectionY = chunk.getMinSectionY();
-      ChunkPos pos = chunk.getPos();
-      MutableBlockPos cursor = new MutableBlockPos();
-
-      for (int i = 0; i < sections.length; i++) {
-         LevelChunkSection section = sections[i];
-         if (section != null && !section.hasOnlyAir() && section.getStates().maybeHas(AmethystScanner::isGeode)) {
-            int baseY = (minSectionY + i) * 16;
-
-            for (int y = 0; y < 16; y++) {
-               for (int z = 0; z < 16; z++) {
-                  for (int x = 0; x < 16; x++) {
-                     if (section.getBlockState(x, y, z).getLightEmission() <= 0) {
-                        cursor.set(pos.getMinBlockX() + x, baseY + y, pos.getMinBlockZ() + z);
-                        int light = level.getBrightness(LightLayer.BLOCK, cursor);
-                        if (isBudLight(light) && touchesGeode(level, cursor) && isLocalMaximum(level, cursor, light)) {
-                           out.add(cursor.asLong());
-                        }
-                     }
-                  }
-               }
-            }
-         }
-      }
-   }
-
-   private static boolean isBudLight(int light) {
-      return light == 1 || light == 2 || light == 4 || light == 5;
-   }
-
-   private static boolean touchesGeode(ClientLevel level, BlockPos pos) {
-      for (Direction direction : Direction.values()) {
-         if (isGeode(level.getBlockState(pos.relative(direction)))) {
-            return true;
-         }
-      }
-
-      return false;
-   }
-
-   private static boolean isLocalMaximum(ClientLevel level, BlockPos pos, int light) {
-      for (Direction direction : Direction.values()) {
-         if (level.getBrightness(LightLayer.BLOCK, pos.relative(direction)) >= light) {
-            return false;
-         }
-      }
-
-      return true;
-   }
-
-   private static boolean isBud(BlockState state) {
-      Block block = state.getBlock();
-      return block == Blocks.SMALL_AMETHYST_BUD || block == Blocks.MEDIUM_AMETHYST_BUD || block == Blocks.LARGE_AMETHYST_BUD;
-   }
-
-   private static boolean isGeode(BlockState state) {
-      return state.is(Blocks.AMETHYST_BLOCK) || state.is(Blocks.BUDDING_AMETHYST);
    }
 
 }

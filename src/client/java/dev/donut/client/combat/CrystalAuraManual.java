@@ -103,8 +103,8 @@ final class CrystalAuraManual {
 
         LocalPlayer player = client.player;
         var result = client.gameMode.useItemOn(player, aim.hand(), aim.block());
-        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.CLIENT) {
-            player.swing(aim.hand());
+        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+            player.swing(aim.hand(), player.getItemInHand(aim.hand()).getInteractAnimation(), false);
         }
         nextPlace = tick + settings.placeDelay;
         long retryAt = tick + confirmationTicks(client);
@@ -124,7 +124,7 @@ final class CrystalAuraManual {
         if (aim.block() != null && !isCrystalVisible(player, crystal)) return;
 
         client.gameMode.attack(player, crystal);
-        player.swing(InteractionHand.MAIN_HAND);
+        player.swing(InteractionHand.MAIN_HAND, player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), false);
         lastAttacked = crystal;
         retryBreakAt = tick + confirmationTicks(client);
         nextBreak = tick + settings.breakDelay;
@@ -132,7 +132,7 @@ final class CrystalAuraManual {
 
     private static boolean canAct(Minecraft client, LocalPlayer player) {
         return player != null && client.level != null && client.gameMode != null && client.getCameraEntity() == player
-                && client.screen == null && !client.isPaused() && client.isWindowActive() && player.isAlive()
+                && client.gui.screen() == null && !client.isPaused() && client.isWindowActive() && player.isAlive()
                 && !player.isSpectator() && !player.isHandsBusy() && !player.isUsingItem() && !client.gameMode.isDestroying()
                 && !client.options.keyAttack.isDown() && !FreecamController.enabled()
                 && !AutoBuilderController.get().isRunning() && !BuilderPlacement.placing();

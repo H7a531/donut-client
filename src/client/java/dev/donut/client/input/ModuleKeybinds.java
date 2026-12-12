@@ -3,7 +3,7 @@ package dev.donut.client.input;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -83,9 +83,8 @@ public final class ModuleKeybinds {
                 throw new IllegalArgumentException("Invalid saved keybind for " + mapping.getName() + ".", e);
             }
             if (!key.equals(InputConstants.UNKNOWN) && switch (key.getType()) {
-                case KEYSYM -> !validKeySymbol(key.getValue());
-                case MOUSE -> key.getValue() < 0 || key.getValue() > GLFW.GLFW_MOUSE_BUTTON_LAST;
-                case SCANCODE -> key.getValue() < 0;
+                case KEYBOARD -> key.getValue() <= 0 || key.getValue() >= org.lwjgl.sdl.SDLScancode.SDL_SCANCODE_COUNT;
+                case MOUSE -> key.getValue() < InputConstants.MOUSE_BUTTON_LEFT || key.getValue() > InputConstants.MOUSE_BUTTON_8;
             }) {
                 throw new IllegalArgumentException("Invalid saved keybind for " + mapping.getName() + ".");
             }
@@ -149,7 +148,7 @@ public final class ModuleKeybinds {
 
     /** Call once each client tick, and consume queued mapping clicks even when blocked. */
     public static boolean inputBlocked(Minecraft client) {
-        boolean blocked = client.screen != null || discardNextTick || !heldInputs.isEmpty();
+        boolean blocked = client.gui.screen() != null || discardNextTick || !heldInputs.isEmpty();
         discardNextTick = false;
         heldInputs.removeIf(key -> !isHeld(client, key));
         return blocked;
@@ -158,23 +157,9 @@ public final class ModuleKeybinds {
     private static boolean isHeld(Minecraft client, InputConstants.Key key) {
         if (key.equals(InputConstants.UNKNOWN)) return false;
         if (key.getType() == InputConstants.Type.MOUSE) {
-            return GLFW.glfwGetMouseButton(client.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS;
+            int buttons = org.lwjgl.sdl.SDLMouse.nSDL_GetMouseState(0L, 0L);
+            return (buttons & (1 << (key.getValue() - 1))) != 0;
         }
-        if (key.getType() == InputConstants.Type.KEYSYM) {
-            return InputConstants.isKeyDown(client.getWindow(), key.getValue());
-        }
-        // GLFW exposes polling by key symbol, so resolve unusual scancode-only keys first.
-        for (int code = GLFW.GLFW_KEY_SPACE; code <= GLFW.GLFW_KEY_LAST; code++) {
-            if (validKeySymbol(code) && GLFW.glfwGetKeyScancode(code) == key.getValue()
-                    && InputConstants.isKeyDown(client.getWindow(), code)) return true;
-        }
-        return false;
-    }
-
-    private static boolean validKeySymbol(int code) {
-        return code == 32 || code == 39 || code >= 44 && code <= 57 || code == 59 || code == 61
-                || code >= 65 && code <= 93 || code == 96 || code >= 161 && code <= 162
-                || code >= 256 && code <= 269 || code >= 280 && code <= 284
-                || code >= 290 && code <= 314 || code >= 320 && code <= 336 || code >= 340 && code <= 348;
+        return InputConstants.isKeyDown(key.getValue());
     }
 }

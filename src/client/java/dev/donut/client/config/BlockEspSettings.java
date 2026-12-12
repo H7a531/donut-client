@@ -1,6 +1,6 @@
 package dev.donut.client.config;
 
-/** Vanilla 1.21.11 seed prediction preferences. Keep seeds as text to preserve all 64 bits in JSON. */
+/** Vanilla 26.3 seed prediction preferences. Keep seeds as text to preserve all 64 bits in JSON. */
 public final class BlockEspSettings {
     public static final String DEFAULT_SEED = "6608149111735331168";
     public boolean enabled, favorite;

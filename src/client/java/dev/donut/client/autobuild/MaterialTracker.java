@@ -225,7 +225,7 @@ public final class MaterialTracker {
             }
             // These states require two different items rather than the block's pick-block item alone.
             for (Requirement extra : supplemental(desired)) {
-                Totals extraRow = totals.computeIfAbsent(extra.item(), item -> new Totals(item, item.getName().getString()));
+                Totals extraRow = totals.computeIfAbsent(extra.item(), item -> new Totals(item, item.getDefaultInstance().getHoverName().getString()));
                 extraRow.total += extra.count();
                 if (!loaded) extraRow.unknown += extra.count();
                 else if (hasSupplement(desired, actual, extra.item())) extraRow.correct += extra.count();
@@ -302,7 +302,7 @@ public final class MaterialTracker {
     }
 
     private static String displayName(Item item, BlockState desired) {
-        return item == Items.AIR ? "Blocks with no placement item" : item.getName().getString();
+        return item == Items.AIR ? "Blocks with no placement item" : item.getDefaultInstance().getHoverName().getString();
     }
 
     private static List<Requirement> supplemental(BlockState state) {

@@ -12,7 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Items;
 
@@ -92,7 +92,7 @@ public final class AutoTotemController {
             case INVENTORY_CLOSE, HOTBAR_RETURN, IDLE -> { }
         }
         if (step == Step.INVENTORY_CLOSE && tick >= readyAt) finish(client);
-        if (step == Step.HOTBAR_RETURN && tick >= readyAt && client.screen == null) finish(client);
+        if (step == Step.HOTBAR_RETURN && tick >= readyAt && client.gui.screen() == null) finish(client);
     }
 
     public void disconnect(Minecraft client) {
@@ -103,9 +103,9 @@ public final class AutoTotemController {
 
     private void tryStart(Minecraft client, AutoTotemSettings settings) {
         boolean hotbar = settings.mode == AutoTotemSettings.Mode.HOTBAR_SWAP;
-        boolean canStart = hotbar ? client.screen == null && needsOffhand() && hotbarTotem() >= 0
+        boolean canStart = hotbar ? client.gui.screen() == null && needsOffhand() && hotbarTotem() >= 0
                 : !player.isCreative() && player.containerMenu == player.inventoryMenu
-                        && (client.screen == null || client.screen instanceof InventoryScreen)
+                        && (client.gui.screen() == null || client.gui.screen() instanceof InventoryScreen)
                         && player.inventoryMenu.getCarried().isEmpty() && inventoryAction(settings) != null;
         if (!canStart || tick < confirmUntil) {
             reactionAt = -1;
@@ -123,16 +123,16 @@ public final class AutoTotemController {
             inventory.setSelectedSlot(totemSlot);
             schedule(Step.HOTBAR_SWAP, settings.swapDelay, settings);
         } else {
-            if (client.screen == null) {
+            if (client.gui.screen() == null) {
                 openedInventory = new InventoryScreen(player);
-                client.setScreen(openedInventory);
+                client.gui.setScreen(openedInventory);
             }
             schedule(Step.INVENTORY_SWAP, settings.swapDelay, settings);
         }
     }
 
     private void inventorySwap(Minecraft client, AutoTotemSettings settings) {
-        if (!(client.screen instanceof InventoryScreen screen) || screen.getMenu() != player.inventoryMenu
+        if (!(client.gui.screen() instanceof InventoryScreen screen) || screen.getMenu() != player.inventoryMenu
                 || player.containerMenu != player.inventoryMenu) {
             finish(client);
             return;
@@ -143,7 +143,7 @@ public final class AutoTotemController {
         if (action != null && menu.getCarried().isEmpty()) {
             int source = action.source();
             int menuSlot = Inventory.isHotbarSlot(source) ? InventoryMenu.USE_ROW_SLOT_START + source : source;
-            client.gameMode.handleInventoryMouseClick(menu.containerId, menuSlot, action.button(), ClickType.SWAP, player);
+            client.gameMode.handleContainerInput(menu.containerId, menuSlot, action.button(), ContainerInput.SWAP, player);
             swaps++;
             if (swaps < MAX_INVENTORY_SWAPS && inventoryAction(settings) != null) {
                 schedule(Step.INVENTORY_SWAP, settings.swapDelay, settings);
@@ -178,7 +178,7 @@ public final class AutoTotemController {
     }
 
     private void hotbarSwap(Minecraft client, AutoTotemSettings settings) {
-        if (client.screen != null) return;
+        if (client.gui.screen() != null) return;
         var inventory = player.getInventory();
         if (!needsOffhand() || inventory.getSelectedSlot() != totemSlot || !player.getMainHandItem().is(Items.TOTEM_OF_UNDYING)) {
             finish(client);
@@ -202,7 +202,7 @@ public final class AutoTotemController {
 
     private void cancel(Minecraft client) {
         if (player != null) {
-            if (openedInventory != null && client.screen == openedInventory
+            if (openedInventory != null && client.gui.screen() == openedInventory
                     && player.inventoryMenu.getCarried().isEmpty()) player.closeContainer();
             var inventory = player.getInventory();
             if (previousSlot >= 0 && inventory.getSelectedSlot() == totemSlot) inventory.setSelectedSlot(previousSlot);

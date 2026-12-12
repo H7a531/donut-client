@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParser;
 import dev.donut.client.config.ClientConfig;
 import dev.donut.client.config.SoundDetectorSettings;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -44,7 +44,7 @@ public final class SoundSettingsJsonScreen extends Screen {
             result.sanitize();config.soundDetector=result;save.run();status="Applied validated preferences.";
         }catch(RuntimeException e){status="Could not apply: "+e.getMessage();}
     }
-    @Override public void render(GuiGraphics g,int mx,int my,float delta){g.fill(0,0,width,height,0xF0101722);g.drawCenteredString(font,"Advanced sound preferences",width/2,12,0xFFF1F5FB);g.drawString(font,font.plainSubstrByWidth(status,width-28),14,31,0xFFBCCFE3,false);super.render(g,mx,my,delta);}
-    @Override public void onClose(){minecraft.setScreen(parent);}
+    @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta){g.fill(0,0,width,height,0xF0101722);g.centeredText(font,"Advanced sound preferences",width/2,12,0xFFF1F5FB);g.text(font,font.plainSubstrByWidth(status,width-28),14,31,0xFFBCCFE3,false);super.extractRenderState(g,mx,my,delta);}
+    @Override public void onClose(){minecraft.gui.setScreen(parent);}
     @Override public boolean isPauseScreen(){return false;}
 }
